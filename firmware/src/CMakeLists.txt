@@ -1,0 +1,17 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "usb_host_yaesu.c"
+        "wifi_ap_web.c"
+        "../lib/mh85_core/mh85_protocol.c"
+    INCLUDE_DIRS
+        "."
+        "../lib/mh85_core"
+    REQUIRES
+        usb
+        esp_wifi
+        esp_http_server
+        esp_netif
+        esp_event
+        nvs_flash
+)

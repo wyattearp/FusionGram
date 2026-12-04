@@ -77,6 +77,26 @@ python3 -m unittest tests/test_fusiongram.py -v
 
 ---
 
+## ESP32-S3 Firmware (PlatformIO / ESP-IDF)
+
+A standalone, low-cost **ESP32-S3-DevKitC-1-N16R8** (`firmware/`) implementation turns a ~\$7 board into a self-contained Wi-Fi SoftAP + USB Host dongle:
+- **Core 1:** ESP-IDF native USB-OTG Host (`GPIO19`/`GPIO20`) speaking the verified `26AA:0000` (`0xD1`–`0xD4`, `EP2 OUT`, `EP1 IN`) protocol.
+- **Core 0:** Wi-Fi SoftAP (`SSID: FusionGram`, password `fusiongram`) + HTTP server at `http://192.168.4.1` with client-side HTML5 `<canvas>` 320×240 baseline JPEG potatoizer & callsign stamp.
+
+```bash
+cd firmware
+
+# Run native host-side Unity tests against the mock FTM-300D USB device
+pio test -e native
+
+# Build & flash ESP32-S3-DevKitC-1-N16R8 (via UART USB-C port)
+pio run -e esp32-s3-devkitc-1 -t upload
+```
+
+See [docs/hardware_interface.md](docs/hardware_interface.md) for the 1-cable Mini-USB wiring (`5V`, `GND`, `GPIO19`, `GPIO20` or USB-C-to-Mini-USB with `IN-OUT` pad bridged).
+
+---
+
 ## Hardware & Protocol Research Notes
 
 All protocol and electrical details were derived directly from the unpacked FTM-300D Sub CPU firmware (`FTM-300D_SUB_ver12(ENG).exe`, 4 MB Renesas RX64M `R5F564MLDDFB` @ `0xFFC00000–0xFFFFFFFF`) and the FTM-300DR/DE Technical Supplement (`PANEL-1` schematic, p. 47), then verified on live RF.
