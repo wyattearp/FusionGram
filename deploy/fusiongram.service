@@ -1,0 +1,15 @@
+[Unit]
+Description=FusionGram — Yaesu FTM-300D C4FM Snapshot Web Bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/fusiongram
+ExecStart=/home/pi/fusiongram/venv/bin/python -m fusiongram --host 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,2 @@
+# Allow non-root access to Yaesu FTM-300D Control Head USB interface (VID=0x26AA, PID=0x0000)
+SUBSYSTEM=="usb", ATTR{idVendor}=="26aa", ATTR{idProduct}=="0000", MODE="0666"
