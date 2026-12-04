@@ -18,6 +18,12 @@ EP_INT_IN = 0x81
 MAX_JPEG_LEN = 0x14000  # 81,920 bytes hard cap in FTM-300D Sub CPU
 
 
+def _default_callsign() -> str:
+    from pathlib import Path
+    f = Path(__file__).resolve().parent.parent / "callsign.txt"
+    return f.read_text(encoding="utf-8").strip()[:24] if f.is_file() else "DE N0CALL"
+
+
 def make_test_jpeg() -> bytes:
     from PIL import Image, ImageDraw, ImageFont
     img = Image.new("RGB", (320, 240), (15, 35, 110))
@@ -31,7 +37,7 @@ def make_test_jpeg() -> bytes:
         font_lg = ImageFont.load_default()
         font_md = font_lg
     draw.text((48, 34), "FUSIONGRAM", fill=(255, 255, 255), font=font_lg)
-    draw.text((70, 110), "DE KD8AQS", fill=(255, 230, 0), font=font_lg)
+    draw.text((70, 110), _default_callsign(), fill=(255, 230, 0), font=font_lg)
     draw.text((78, 165), "320x240 C4FM", fill=(180, 240, 255), font=font_md)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=75, progressive=False, optimize=False)

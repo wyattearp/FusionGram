@@ -63,6 +63,10 @@ static esp_err_t handle_js(httpd_req_t *req) {
     return httpd_resp_sendstr(req, UI_APP_JS);
 }
 
+static esp_err_t handle_config(httpd_req_t *req) {
+    return send_json(req, "200 OK", "{\"callsign\":\"N0CALL\"}");
+}
+
 static esp_err_t handle_status(httpd_req_t *req) {
     yaesu_dev_info_t dev = {0};
     mh85_status_t st = {0};
@@ -181,6 +185,7 @@ esp_err_t wifi_ap_web_start(void) {
                 { .uri = "/",            .method = HTTP_GET,  .handler = handle_index },
                 { .uri = "/style.css",   .method = HTTP_GET,  .handler = handle_css },
                 { .uri = "/app.js",      .method = HTTP_GET,  .handler = handle_js },
+                { .uri = "/api/config",  .method = HTTP_GET,  .handler = handle_config },
                 { .uri = "/api/status",  .method = HTTP_GET,  .handler = handle_status },
                 { .uri = "/api/bypass",  .method = HTTP_POST, .handler = handle_bypass },
                 { .uri = "/api/preview", .method = HTTP_POST, .handler = handle_preview },

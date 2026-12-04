@@ -99,7 +99,7 @@ def _make_sample_png(w: int = 800, h: int = 600) -> bytes:
 
 class TestFusionGram(unittest.TestCase):
     def test_potatoize_happy_cover_and_callsign(self) -> None:
-        res = potatoize(_make_sample_png(1200, 900), target_kb=15, fit="cover", callsign="de kd8aqs")
+        res = potatoize(_make_sample_png(1200, 900), target_kb=15, fit="cover", callsign="de n0call")
         validate_baseline_jpeg(res.jpeg)
         self.assertLessEqual(len(res.jpeg), 15 * 1024)
         with Image.open(io.BytesIO(res.jpeg)) as out:
@@ -202,7 +202,7 @@ class TestFusionGram(unittest.TestCase):
                 self.assertEqual(st["quality"], 90)
 
             png = _make_sample_png()
-            req = urllib.request.Request(f"{base}/api/potato?target_kb=14&callsign=DE+KD8AQS", data=png, method="POST")
+            req = urllib.request.Request(f"{base}/api/potato?target_kb=14&callsign=DE+N0CALL", data=png, method="POST")
             with urllib.request.urlopen(req) as r:
                 jpg = r.read()
                 validate_baseline_jpeg(jpg)

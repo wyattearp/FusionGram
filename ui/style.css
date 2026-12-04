@@ -95,6 +95,88 @@ h1 {
   height: 100%;
   display: none;
   image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+}
+
+.preview-wrap canvas:active {
+  cursor: grabbing;
+}
+
+.pick-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.cam-btn {
+  margin-top: 0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #334155;
+  color: var(--fg);
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.live-cam {
+  margin-top: 10px;
+}
+
+.live-cam video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #000;
+}
+
+.edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.zoom-wrap {
+  flex: 1;
+}
+
+.inline-lbl {
+  margin-top: 0;
+  font-size: 0.78rem;
+}
+
+.icon-btn {
+  width: auto;
+  padding: 8px 12px;
+  background: #334155;
+  color: var(--fg);
+  font-size: 1rem;
+}
+
+.btn-muted {
+  background: #475569;
+  color: var(--fg);
+}
+
+.chk-lbl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.chk-lbl input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+input:disabled {
+  opacity: 0.45;
 }
 
 .preview-wrap span {

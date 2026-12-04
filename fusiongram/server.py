@@ -11,7 +11,18 @@ from fusiongram.potato import potatoize, validate_baseline_jpeg
 from fusiongram.protocol import FTM300DClient
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-UI_DIR = Path(__file__).resolve().parent.parent / "ui"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+UI_DIR = ROOT_DIR / "ui"
+CALLSIGN_FILE = ROOT_DIR / "callsign.txt"
+
+
+def _load_default_callsign() -> str:
+    callsign = "N0CALL"
+    if CALLSIGN_FILE.is_file():
+        text = CALLSIGN_FILE.read_text(encoding="utf-8").strip()
+        if text:
+            callsign = text[:24]
+    return callsign
 
 STATIC_ROUTES: dict[str, tuple[str, str]] = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -77,6 +88,8 @@ def make_handler(client: FTM300DClient, ui_dir: Path = UI_DIR) -> type[BaseHTTPR
                     self._send_bytes(HTTPStatus.OK, asset.read_bytes(), ctype)
                 else:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Missing UI asset: {fname}"})
+            elif path == "/api/config":
+                self._send_json(HTTPStatus.OK, {"callsign": _load_default_callsign()})
             elif path == "/api/status":
                 st = client.probe()
                 self._send_json(HTTPStatus.OK, {
