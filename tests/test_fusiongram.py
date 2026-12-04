@@ -14,11 +14,16 @@ from PIL import Image
 from fusiongram.potato import MAX_JPEG_BYTES, TARGET_H, TARGET_W, potatoize, validate_baseline_jpeg
 from fusiongram.protocol import (
     BULK_CHUNK_SIZE,
+    DeviceDescriptorInfo,
     FTM300DClient,
+    FTM300D_PID,
     REQ_END_JPEG,
     REQ_GET_QUALITY,
     REQ_START_JPEG,
     REQ_TX_TRIGGER,
+    VERIFIED_CLASS,
+    VERIFIED_SUBCLASS,
+    YAESU_VID,
 )
 from fusiongram.server import make_handler
 
@@ -26,14 +31,40 @@ from fusiongram.server import make_handler
 class MockTransport:
     """In-memory USB Host mock for happy/sad FTM-300D protocol tests."""
 
-    def __init__(self, fail_open: bool = False, quality: int = 90, resolution: int = 0) -> None:
+    def __init__(
+        self,
+        fail_open: bool = False,
+        quality: int = 90,
+        resolution: int = 0,
+        vid: int = YAESU_VID,
+        pid: int = FTM300D_PID,
+        dev_class: int = VERIFIED_CLASS,
+        dev_subclass: int = VERIFIED_SUBCLASS,
+    ) -> None:
         self.fail_open = fail_open
         self.quality = quality
         self.resolution = resolution
+        self.vid = vid
+        self.pid = pid
+        self.dev_class = dev_class
+        self.dev_subclass = dev_subclass
         self.opened = 0
         self.closed = 0
         self.ctrl_outs: list[tuple[int, int, int]] = []
         self.bulk_chunks: list[bytes] = []
+
+    def inspect_device(self) -> DeviceDescriptorInfo | None:
+        if self.fail_open:
+            return None
+        return DeviceDescriptorInfo(
+            vid=self.vid,
+            pid=self.pid,
+            bcd_device=0x0100,
+            dev_class=self.dev_class,
+            dev_subclass=self.dev_subclass,
+            dev_protocol=0x00,
+            endpoints=("0x02(attr=2,max=64)", "0x81(attr=3,max=64)"),
+        )
 
     def open_and_reset(self) -> None:
         if self.fail_open:
@@ -128,6 +159,33 @@ class TestFusionGram(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.preview_jpeg(b"bad")
         self.assertEqual(mock.opened, 0)
+
+    def test_protocol_unverified_device_blocked_until_bypassed(self) -> None:
+        jpeg = potatoize(_make_sample_png(), target_kb=12).jpeg
+        mock = MockTransport(vid=YAESU_VID, pid=0x0001)  # e.g. hypothetical other Yaesu radio
+        client = FTM300DClient(mock)
+
+        st = client.probe()
+        self.assertEqual(st.state, "unverified")
+        self.assertFalse(st.bypassed)
+        self.assertIn("PID=0x0001", st.device.summary())
+
+        with self.assertRaises(PermissionError):
+            client.preview_jpeg(jpeg)
+        self.assertEqual(mock.opened, 0)
+
+        client.set_bypass(True)
+        st2 = client.probe()
+        self.assertEqual(st2.state, "unverified")
+        self.assertTrue(st2.bypassed)
+        self.assertEqual(client.preview_jpeg(jpeg), len(jpeg))
+
+        # Disconnect clears bypass automatically
+        mock.fail_open = True
+        self.assertEqual(client.probe().state, "disconnected")
+        mock.fail_open = False
+        with self.assertRaises(PermissionError):
+            client.preview_jpeg(jpeg)
 
     def test_http_endpoints_happy_and_sad(self) -> None:
         mock = MockTransport(quality=90, resolution=0)

@@ -24,7 +24,10 @@ HTML_PAGE = """<!doctype html>
   h1 { font-size:1.3rem; margin:0 0 4px; display:flex; align-items:center; justify-content:space-between; }
   .pill { font-size:.75rem; padding:4px 10px; border-radius:999px; background:#334155; cursor:pointer; }
   .pill.ok { background:#14532d; color:#86efac; }
+  .pill.warn { background:#78350f; color:#fde68a; }
   .pill.err { background:#7f1d1d; color:#fca5a5; }
+  .warn-box { background:#451a03; border:1px solid #f59e0b; border-radius:10px; padding:10px; margin-top:10px; font-size:.82rem; display:none; }
+  .warn-box pre { background:#0f172a; padding:8px; border-radius:6px; overflow-x:auto; color:#fde68a; margin:6px 0; font-size:.75rem; }
   .card { background:var(--card); border-radius:12px; padding:12px; margin-top:12px; }
   .preview-wrap { background:#020617; border-radius:8px; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid #334155; }
   .preview-wrap img { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
@@ -47,6 +50,15 @@ HTML_PAGE = """<!doctype html>
     <span>FusionGram</span>
     <span id="status" class="pill" onclick="checkStatus()">Checking radio…</span>
   </h1>
+
+  <div id="warnBox" class="warn-box">
+    <strong>Unverified USB device detected</strong> — transfers blocked until bypassed.
+    <pre id="warnDump"></pre>
+    <div class="row">
+      <button class="btn-prev" onclick="copyDump()">Copy Descriptor</button>
+      <button class="btn-auto" style="margin-top:0" onclick="setBypass(true)">Bypass &amp; Try Anyway</button>
+    </div>
+  </div>
 
   <div class="card">
     <label class="file-btn">
@@ -136,22 +148,40 @@ function setBusy(v, msg) {
 
 async function checkStatus() {
   const el = $("status");
+  const wb = $("warnBox");
   el.textContent = "Probing…";
   el.className = "pill";
   try {
     const r = await fetch("/api/status");
     const d = await r.json();
-    if (d.connected) {
+    if (d.state === "verified" && d.connected) {
       el.textContent = `FTM-300D OK • Q${d.quality ?? "?"}`;
       el.className = "pill ok";
+      wb.style.display = "none";
+    } else if (d.state === "unverified") {
+      el.textContent = d.bypassed ? `Unverified (Bypassed) • Q${d.quality ?? "?"}` : "Unverified Device";
+      el.className = "pill warn";
+      $("warnDump").textContent = d.device ? d.device.summary : (d.error || "Unknown USB device");
+      wb.style.display = d.bypassed ? "none" : "block";
     } else {
       el.textContent = "Radio Disconnected";
       el.className = "pill err";
+      wb.style.display = "none";
     }
   } catch (e) {
     el.textContent = "Server Error";
     el.className = "pill err";
   }
+}
+
+async function setBypass(enabled) {
+  await fetch("/api/bypass", { method: "POST", body: JSON.stringify({ bypass: enabled }) });
+  await checkStatus();
+}
+
+function copyDump() {
+  navigator.clipboard?.writeText($("warnDump").textContent || "");
+  $("log").textContent = "Descriptor copied to clipboard.";
 }
 
 async function updatePotato() {
@@ -258,8 +288,11 @@ def make_handler(client: FTM300DClient) -> type[BaseHTTPRequestHandler]:
                 st = client.probe()
                 self._send_json(HTTPStatus.OK, {
                     "connected": st.connected,
+                    "state": st.state,
+                    "bypassed": st.bypassed,
                     "quality": st.quality,
                     "resolution": st.resolution,
+                    "device": st.device.to_dict() if st.device else None,
                     "error": st.error,
                 })
             else:
@@ -268,7 +301,11 @@ def make_handler(client: FTM300DClient) -> type[BaseHTTPRequestHandler]:
         def do_POST(self) -> None:
             try:
                 path, target_kb, fit, callsign, settle_s = self._parse_params()
-                if path == "/api/tx":
+                if path == "/api/bypass":
+                    body = json.loads(self._read_body().decode("utf-8"))
+                    client.set_bypass(bool(body.get("bypass", False)))
+                    self._send_json(HTTPStatus.OK, {"ok": True})
+                elif path == "/api/tx":
                     client.trigger_tx()
                     self._send_json(HTTPStatus.OK, {"ok": True, "message": "TX triggered (0xD3)."})
                 elif path == "/api/potato":
@@ -299,6 +336,8 @@ def make_handler(client: FTM300DClient) -> type[BaseHTTPRequestHandler]:
                     })
                 else:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+            except PermissionError as exc:
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             except Exception as exc:

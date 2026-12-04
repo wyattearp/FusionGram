@@ -15,12 +15,16 @@ typedef struct {
     SemaphoreHandle_t io_lock;
     SemaphoreHandle_t xfer_done;
     usb_transfer_t *xfer;
-    volatile bool connected;
+    yaesu_dev_info_t dev_info;
     volatile int last_status;
     volatile int last_actual;
 } yaesu_usb_ctx_t;
 
 static yaesu_usb_ctx_t s_ctx;
+
+static bool is_transfer_allowed(const yaesu_usb_ctx_t *c) {
+    return c->dev_info.connected && (c->dev_info.verified || c->dev_info.bypassed);
+}
 
 static void xfer_cb(usb_transfer_t *transfer) {
     yaesu_usb_ctx_t *c = (yaesu_usb_ctx_t *)transfer->context;
@@ -37,25 +41,36 @@ static void client_event_cb(const usb_host_client_event_msg_t *event_msg, void *
         if (usb_host_device_open(c->client_hdl, event_msg->new_dev.address, &dev) == ESP_OK) {
             const usb_device_desc_t *desc = NULL;
             if (usb_host_get_device_descriptor(dev, &desc) == ESP_OK &&
-                desc->idVendor == MH85_YAESU_VID && desc->idProduct == MH85_FTM300D_PID) {
-                if (usb_host_interface_claim(c->client_hdl, dev, 0, 0) == ESP_OK) {
-                    c->dev_hdl = dev;
-                    c->connected = true;
-                    ESP_LOGI(TAG, "FTM-300D attached (VID=%04X PID=%04X)", desc->idVendor, desc->idProduct);
-                } else {
-                    usb_host_device_close(c->client_hdl, dev);
-                }
+                usb_host_interface_claim(c->client_hdl, dev, 0, 0) == ESP_OK) {
+                bool verified = (desc->idVendor == MH85_YAESU_VID &&
+                                 desc->idProduct == MH85_FTM300D_PID &&
+                                 desc->bDeviceClass == 0xFF &&
+                                 desc->bDeviceSubClass == 0x01);
+                c->dev_hdl = dev;
+                c->dev_info.connected = true;
+                c->dev_info.verified = verified;
+                c->dev_info.bypassed = false;
+                c->dev_info.vid = desc->idVendor;
+                c->dev_info.pid = desc->idProduct;
+                c->dev_info.bcd_device = desc->bcdDevice;
+                c->dev_info.dev_class = desc->bDeviceClass;
+                c->dev_info.dev_subclass = desc->bDeviceSubClass;
+                c->dev_info.dev_protocol = desc->bDeviceProtocol;
+                ESP_LOGI(TAG, "USB attached VID=%04X PID=%04X class=%02X/%02X/%02X (%s)",
+                         desc->idVendor, desc->idProduct, desc->bDeviceClass,
+                         desc->bDeviceSubClass, desc->bDeviceProtocol,
+                         verified ? "verified FTM-300D" : "UNVERIFIED");
             } else {
                 usb_host_device_close(c->client_hdl, dev);
             }
         }
     } else if (event_msg->event == USB_HOST_CLIENT_EVENT_DEV_GONE) {
         if (event_msg->dev_gone.dev_hdl == c->dev_hdl) {
-            c->connected = false;
+            memset(&c->dev_info, 0, sizeof(c->dev_info));
             usb_host_interface_release(c->client_hdl, c->dev_hdl, 0);
             usb_host_device_close(c->client_hdl, c->dev_hdl);
             c->dev_hdl = NULL;
-            ESP_LOGW(TAG, "FTM-300D disconnected");
+            ESP_LOGW(TAG, "USB device disconnected (bypass cleared)");
         }
     }
 }
@@ -82,7 +97,7 @@ static int ops_ctrl_in(void *ctx, uint8_t b_req, uint16_t w_val, uint16_t w_idx,
     yaesu_usb_ctx_t *c = (yaesu_usb_ctx_t *)ctx;
     int rc = -1;
 
-    if (c->connected && c->dev_hdl != NULL && len <= 64) {
+    if (is_transfer_allowed(c) && c->dev_hdl != NULL && len <= 64) {
         usb_setup_packet_t *setup = (usb_setup_packet_t *)c->xfer->data_buffer;
         setup->bmRequestType = 0xC0;
         setup->bRequest = b_req;
@@ -115,7 +130,7 @@ static int ops_ctrl_out(void *ctx, uint8_t b_req, uint16_t w_val, uint16_t w_idx
     yaesu_usb_ctx_t *c = (yaesu_usb_ctx_t *)ctx;
     int rc = -1;
 
-    if (c->connected && c->dev_hdl != NULL) {
+    if (is_transfer_allowed(c) && c->dev_hdl != NULL) {
         usb_setup_packet_t *setup = (usb_setup_packet_t *)c->xfer->data_buffer;
         setup->bmRequestType = 0x40;
         setup->bRequest = b_req;
@@ -143,7 +158,7 @@ static int ops_int_in(void *ctx, uint8_t *buf, uint16_t len, uint32_t timeout_ms
     yaesu_usb_ctx_t *c = (yaesu_usb_ctx_t *)ctx;
     int rc = -1;
 
-    if (c->connected && c->dev_hdl != NULL && len <= 64) {
+    if (is_transfer_allowed(c) && c->dev_hdl != NULL && len <= 64) {
         c->xfer->device_handle = c->dev_hdl;
         c->xfer->bEndpointAddress = MH85_EP_INT_IN;
         c->xfer->num_bytes = 64;
@@ -166,7 +181,7 @@ static int ops_bulk_out(void *ctx, const uint8_t *data, uint16_t len, uint32_t t
     yaesu_usb_ctx_t *c = (yaesu_usb_ctx_t *)ctx;
     int rc = -1;
 
-    if (c->connected && c->dev_hdl != NULL && len <= MH85_BULK_CHUNK_SIZE) {
+    if (is_transfer_allowed(c) && c->dev_hdl != NULL && len <= MH85_BULK_CHUNK_SIZE) {
         memcpy(c->xfer->data_buffer, data, len);
         c->xfer->device_handle = c->dev_hdl;
         c->xfer->bEndpointAddress = MH85_EP_BULK_OUT;
@@ -237,7 +252,20 @@ esp_err_t usb_yaesu_init(void) {
 }
 
 bool usb_yaesu_is_connected(void) {
-    return s_ctx.connected;
+    return s_ctx.dev_info.connected;
+}
+
+void usb_yaesu_get_dev_info(yaesu_dev_info_t *out) {
+    if (out != NULL) {
+        *out = s_ctx.dev_info;
+    }
+}
+
+void usb_yaesu_set_bypass(bool enabled) {
+    if (xSemaphoreTake(s_ctx.io_lock, pdMS_TO_TICKS(1000)) == pdTRUE) {
+        s_ctx.dev_info.bypassed = enabled && s_ctx.dev_info.connected;
+        xSemaphoreGive(s_ctx.io_lock);
+    }
 }
 
 mh85_err_t usb_yaesu_probe(mh85_status_t *out) {
@@ -245,7 +273,7 @@ mh85_err_t usb_yaesu_probe(mh85_status_t *out) {
     mh85_usb_ops_t ops = make_ops();
 
     if (xSemaphoreTake(s_ctx.io_lock, pdMS_TO_TICKS(3000)) == pdTRUE) {
-        if (s_ctx.connected) {
+        if (is_transfer_allowed(&s_ctx)) {
             err = mh85_probe(&ops, out);
         } else if (out != NULL) {
             memset(out, 0, sizeof(*out));
@@ -260,7 +288,7 @@ mh85_err_t usb_yaesu_preview(const uint8_t *jpeg, size_t len) {
     mh85_usb_ops_t ops = make_ops();
 
     if (xSemaphoreTake(s_ctx.io_lock, pdMS_TO_TICKS(5000)) == pdTRUE) {
-        if (s_ctx.connected) {
+        if (is_transfer_allowed(&s_ctx)) {
             err = mh85_preview_jpeg(&ops, jpeg, len);
         }
         xSemaphoreGive(s_ctx.io_lock);
@@ -273,7 +301,7 @@ mh85_err_t usb_yaesu_tx(uint32_t hold_ms) {
     mh85_usb_ops_t ops = make_ops();
 
     if (xSemaphoreTake(s_ctx.io_lock, pdMS_TO_TICKS(3000)) == pdTRUE) {
-        if (s_ctx.connected) {
+        if (is_transfer_allowed(&s_ctx)) {
             err = mh85_trigger_tx(&ops, hold_ms);
         }
         xSemaphoreGive(s_ctx.io_lock);
@@ -286,7 +314,7 @@ mh85_err_t usb_yaesu_send_and_tx(const uint8_t *jpeg, size_t len, uint32_t settl
     mh85_usb_ops_t ops = make_ops();
 
     if (xSemaphoreTake(s_ctx.io_lock, pdMS_TO_TICKS(10000)) == pdTRUE) {
-        if (s_ctx.connected) {
+        if (is_transfer_allowed(&s_ctx)) {
             err = mh85_send_and_tx(&ops, jpeg, len, settle_ms, hold_ms);
         }
         xSemaphoreGive(s_ctx.io_lock);

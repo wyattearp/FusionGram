@@ -29,7 +29,9 @@ static const char HTML_INDEX[] =
 "body{margin:0;padding:14px;background:var(--bg);color:var(--fg);max-width:480px;margin-inline:auto}"
 "h1{font-size:1.25rem;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}"
 ".pill{font-size:.75rem;padding:4px 10px;border-radius:999px;background:#334155;cursor:pointer}"
-".pill.ok{background:#14532d;color:#86efac}.pill.err{background:#7f1d1d;color:#fca5a5}"
+".pill.ok{background:#14532d;color:#86efac}.pill.warn{background:#78350f;color:#fde68a}.pill.err{background:#7f1d1d;color:#fca5a5}"
+".wb{background:#451a03;border:1px solid #f59e0b;border-radius:10px;padding:10px;margin-top:10px;font-size:.8rem;display:none}"
+".wb pre{background:#0f172a;padding:6px;border-radius:6px;color:#fde68a;overflow-x:auto;margin:6px 0}"
 ".card{background:var(--card);border-radius:12px;padding:12px;margin-top:12px}"
 "canvas{width:100%;aspect-ratio:4/3;background:#020617;border-radius:8px;border:1px solid #334155;image-rendering:pixelated}"
 ".meta{font-size:.82rem;color:var(--muted);margin-top:6px;display:flex;justify-content:space-between}"
@@ -43,6 +45,9 @@ static const char HTML_INDEX[] =
 "button:disabled{opacity:.45}#log{font-size:.82rem;margin-top:10px;color:var(--muted);min-height:1.2em}"
 "</style></head><body>"
 "<h1><span>FusionGram S3</span><span id='st' class='pill' onclick='probe()'>Checking…</span></h1>"
+"<div id='wb' class='wb'><b>Unverified USB device</b> — transfers blocked.<pre id='wd'></pre>"
+"<div class='row'><button class='btn-prev' onclick='cp()'>Copy</button>"
+"<button class='btn-auto' style='margin-top:0' onclick='bypass()'>Bypass</button></div></div>"
 "<div class='card'><label class='file-btn'>Choose / Take Photo"
 "<input id='f' type='file' accept='image/*' style='display:none'></label>"
 "<canvas id='c' width='320' height='240' style='margin-top:10px'></canvas>"
@@ -79,11 +84,15 @@ static const char HTML_INDEX[] =
 "for(let k=0;k<7;k++){const m=(lo+hi)/2,b=await toJpg(m);if(b&&b.size<=lim){best=b;bq=Math.round(m*100);lo=m}else hi=m}"
 "blob=best;$('ms').textContent=(blob.size/1024).toFixed(1)+' KB (Q'+bq+')';"
 "$('mt').textContent='~'+Math.max(3,Math.round(blob.size/950))+'s C4FM';setBusy(false,'Potato ready.')}"
-"async function probe(){const e=$('st');e.textContent='Probing…';e.className='pill';"
+"async function probe(){const e=$('st'),w=$('wb');e.textContent='Probing…';e.className='pill';"
 "try{const d=await(await fetch('/api/status')).json();"
-"if(d.connected){e.textContent='FTM-300D OK • Q'+d.quality;e.className='pill ok'}"
-"else{e.textContent='Radio Disconnected';e.className='pill err'}}"
+"if(d.state==='verified'&&d.connected){e.textContent='FTM-300D OK • Q'+d.quality;e.className='pill ok';w.style.display='none'}"
+"else if(d.state==='unverified'){e.textContent=d.bypassed?'Bypassed • Q'+d.quality:'Unverified Device';e.className='pill warn';"
+"$('wd').textContent=d.summary||'Unknown USB';w.style.display=d.bypassed?'none':'block'}"
+"else{e.textContent='Radio Disconnected';e.className='pill err';w.style.display='none'}}"
 "catch(_){e.textContent='Error';e.className='pill err'}}"
+"async function bypass(){await fetch('/api/bypass',{method:'POST'});probe()}"
+"function cp(){navigator.clipboard&&navigator.clipboard.writeText($('wd').textContent);$('log').textContent='Copied.'}"
 "async function postImg(ep){if(!blob||busy)return;setBusy(true,ep==='send'?'Sending + TX…':'Uploading preview…');"
 "try{const r=await fetch('/api/'+ep,{method:'POST',body:blob});const d=await r.json();"
 "if(!r.ok)throw new Error(d.error||r.statusText);setBusy(false,d.message||'Done.')}"
@@ -128,15 +137,30 @@ static esp_err_t handle_index(httpd_req_t *req) {
 }
 
 static esp_err_t handle_status(httpd_req_t *req) {
+    yaesu_dev_info_t dev = {0};
     mh85_status_t st = {0};
-    mh85_err_t rc = usb_yaesu_probe(&st);
-    char buf[128];
+    char buf[256];
 
+    usb_yaesu_get_dev_info(&dev);
+    const char *state = !dev.connected ? "disconnected" : (dev.verified ? "verified" : "unverified");
+    if (dev.connected && (dev.verified || dev.bypassed)) {
+        usb_yaesu_probe(&st);
+    }
     snprintf(buf, sizeof(buf),
-             "{\"connected\":%s,\"quality\":%u,\"resolution\":%u}",
-             (rc == MH85_OK && st.connected) ? "true" : "false",
-             (unsigned)st.quality, (unsigned)st.resolution);
+             "{\"connected\":%s,\"state\":\"%s\",\"bypassed\":%s,\"quality\":%u,\"resolution\":%u,"
+             "\"summary\":\"VID=0x%04X PID=0x%04X bcd=0x%04X class=%02X/%02X/%02X\"}",
+             dev.connected ? "true" : "false",
+             state,
+             dev.bypassed ? "true" : "false",
+             (unsigned)st.quality, (unsigned)st.resolution,
+             (unsigned)dev.vid, (unsigned)dev.pid, (unsigned)dev.bcd_device,
+             (unsigned)dev.dev_class, (unsigned)dev.dev_subclass, (unsigned)dev.dev_protocol);
     return send_json(req, "200 OK", buf);
+}
+
+static esp_err_t handle_bypass(httpd_req_t *req) {
+    usb_yaesu_set_bypass(true);
+    return send_json(req, "200 OK", "{\"ok\":true}");
 }
 
 static esp_err_t handle_upload(httpd_req_t *req, bool auto_tx) {
@@ -229,6 +253,7 @@ esp_err_t wifi_ap_web_start(void) {
             const httpd_uri_t routes[] = {
                 { .uri = "/",            .method = HTTP_GET,  .handler = handle_index },
                 { .uri = "/api/status",  .method = HTTP_GET,  .handler = handle_status },
+                { .uri = "/api/bypass",  .method = HTTP_POST, .handler = handle_bypass },
                 { .uri = "/api/preview", .method = HTTP_POST, .handler = handle_preview },
                 { .uri = "/api/send",    .method = HTTP_POST, .handler = handle_send },
                 { .uri = "/api/tx",      .method = HTTP_POST, .handler = handle_tx },
