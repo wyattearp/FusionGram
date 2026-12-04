@@ -6,3 +6,5 @@ firmware/sdkconfig.esp32-s3-devkitc-1
 firmware/sdkconfig.esp32-s3-devkitc-1.old
 firmware/src/ui_assets_gen.h
 callsign.txt
+.vscode
+
