@@ -31,6 +31,13 @@ python3 -m venv venv
 ./venv/bin/pip install -r requirements.txt
 ```
 
+> **Raspberry Pi Zero W (ARMv6) tip:** Use system packages instead of compiling Pillow from pip, and connect via a standard **Micro-USB OTG adapter** on the Zero's `USB` port (with 5 V on `PWR IN` — zero cable hacking needed):
+> ```bash
+> sudo apt-get update && sudo apt-get install -y python3-usb python3-pil
+> python3 -m fusiongram --host 0.0.0.0 --port 8080
+> ```
+> For portable/mobile use without a router, you can also run `hostapd` + `dnsmasq` on the Zero W to broadcast a standalone `FusionGram` Wi-Fi hotspot.
+
 ### 2. USB Permissions (udev rule)
 ```bash
 sudo cp deploy/99-yaesu.rules /etc/udev/rules.d/
@@ -107,6 +114,7 @@ FusionGram/
 │   ├── 99-yaesu.rules     # udev rule for 26aa:0000
 │   └── fusiongram.service # Optional systemd unit for Raspberry Pi
 ├── docs/
+│   ├── hardware_interface.md # J2180 pinout, Pi Zero W OTG, and future ESP32-S3 SW9V hardware notes
 │   └── mh85a11u_protocol.md  # Full byte-level USB protocol & firmware call chain
 ├── tests/
 │   ├── test_fusiongram.py # Offline unit tests (potatoizer, mock USB, HTTP API)
@@ -114,3 +122,16 @@ FusionGram/
 ├── requirements.txt
 └── README.md
 ```
+
+---
+
+## Credits & References
+
+This project builds on prior reverse-engineering, tooling, and documentation by the amateur radio and security research communities:
+
+- **[landaire/porkchop](https://github.com/landaire/porkchop)** & [Reversing Yaesu Firmware Encryption](https://landaire.net/reversing-yaesu-firmware-encryption/) — Yaesu `RES_UPDATE_INFO` PE resource decryption algorithm (adapted locally for the FTM-300D's 4 MB RX64M flash image).
+- **[redballoonsecurity/rx-proc-ghidra](https://github.com/redballoonsecurity/rx-proc-ghidra)** — Renesas RXv2/RXv3 SLEIGH processor module for Ghidra used to disassemble and decompile the FTM-300D Sub CPU (`R5F564MLDDFB`) firmware.
+- **[Ghidra](https://github.com/NationalSecurityAgency/ghidra)** — Headless disassembly, cross-reference analysis, and decompilation.
+- **Yaesu FTM-300DR/DE Technical Supplement** ([radiomanual.info](http://www.radiomanual.info/schemi/YAESU_VU/FTM-300DE_DR_serv_2020.pdf)) — `PANEL-1` schematic (`J2180`, `Q2080`, `SW9V`/`VBUS`/`USB_DP`/`USB_DM`).
+- **[RigPix — Yaesu MH-85A11U](https://www.rigpix.com/microphones/yaesu_mh85a11u.htm)** & Yaesu MH-85A11U / FTM-300DR Manuals — QVGA `320×240` baseline JPEG specs, transfer timing, and Shutter / Image Transfer button behavior.
+- **[PyUSB](https://github.com/pyusb/pyusb)** & **[Pillow](https://github.com/python-pillow/Pillow)** — USB Host transport and JPEG encoding on Raspberry Pi.
