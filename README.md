@@ -20,7 +20,7 @@ It runs as a lightweight Python mobile web app on a **Raspberry Pi** (or any Lin
 ### Prerequisites
 - Yaesu **FTM-300DR / FTM-300DE** powered ON normally (not in firmware-update mode) with a microSD card installed.
 - Raspberry Pi (tested on RPi 5) on **wall power / stable 5 V supply** — battery/under-powered USB ports can trip USB over-current.
-- A **data-capable** USB cable connected from a Pi USB-A port to the **FTM-300D control-head DATA jack (`J2180`)**.
+- A **data-capable USB-A to Mini-USB (Mini-B)** cable connected from a Pi USB-A port to the **FTM-300D control-head DATA jack (`J2180`, 10-pin Mini-USB)**.
   - Verify enumeration: `lsusb | grep 26aa` should show `ID 26aa:0000 Yaesu Musen`.
 
 ### 1. Install

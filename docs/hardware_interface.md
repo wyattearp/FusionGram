@@ -6,7 +6,7 @@ Verified from the **FTM-300DR/DE Technical Supplement** (`PANEL-1` Circuit Diagr
 
 ## 1. Control Head DATA Jack (`J2180`, P/N `P1091456`) Pinout
 
-`J2180` is a 10-pin USB-shaped receptacle (standard 5-pin USB on pins 1–5; Yaesu accessory signals on upper row pins 6–11):
+`J2180` is a **10-pin Mini-USB** receptacle (accepts a standard 5-pin **Mini-B** USB plug on pins 1–5; Yaesu accessory signals on upper row pins 6–11):
 
 | Pin | Net (`PANEL-1`) | Destination on `Q2080` (`R5F564MLDDFB`) | Electrical Notes |
 | :--- | :--- | :--- | :--- |
@@ -27,10 +27,10 @@ Verified from the **FTM-300DR/DE Technical Supplement** (`PANEL-1` Circuit Diagr
 ## 2. Option A: Raspberry Pi / Pi Zero W (Zero Custom Wiring)
 
 Uses only pins 1–5 via a standard off-the-shelf data USB cable:
-- **Pi 4 / Pi 5:** Standard USB-A to DATA-jack data cable. Use a **stable 5 V wall/car PSU** (under-powered battery supplies can trip USB port over-current).
+- **Pi 4 / Pi 5:** Standard **USB-A to Mini-USB (Mini-B)** data cable. Use a **stable 5 V wall/car PSU** (under-powered battery supplies can trip USB port over-current).
 - **Pi Zero W / Zero 2 W:**
   - `PWR IN` port ← 5 V USB power (car USB / wall / power bank).
-  - `USB` (OTG) port → off-the-shelf **Micro-USB OTG adapter** (ID grounded) → standard USB data cable to `J2180`.
+  - `USB` (OTG) port → off-the-shelf **Micro-USB OTG adapter** (ID grounded) → standard **USB-A to Mini-USB (Mini-B)** data cable to `J2180`.
   - Host drives +5 V onto Pin 1 (`VBUS`), triggering `VBINT` → `26aa:0000` enumeration.
 
 ---
