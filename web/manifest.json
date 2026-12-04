@@ -1,0 +1,13 @@
+{
+  "name": "FusionGram (FTM-300D MH-85A11U Bridge)",
+  "version": "latest",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "fusiongram-esp32s3-merged.bin", "offset": 0 }
+      ]
+    }
+  ]
+}

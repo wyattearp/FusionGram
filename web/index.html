@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FusionGram — ESP32-S3 Web Flasher</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --fg:#f8fafc; --muted:#94a3b8; --acc:#38bdf8; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; padding:24px; background:var(--bg); color:var(--fg); max-width:560px; margin-inline:auto; line-height:1.5; }
+    h1 { margin:0 0 8px; font-size:1.5rem; }
+    .card { background:var(--card); border-radius:12px; padding:18px; margin-top:16px; }
+    p, li { color:var(--muted); font-size:.95rem; }
+    code { background:#0f172a; padding:2px 6px; border-radius:6px; color:var(--acc); font-size:.9em; }
+    a { color:var(--acc); }
+  </style>
+</head>
+<body>
+  <h1>FusionGram Web Flasher</h1>
+  <p>Flash your <strong>ESP32-S3-DevKitC-1 (N16R8)</strong> directly from Chrome or Edge — no PlatformIO or Python required.</p>
+
+  <div class="card">
+    <ol>
+      <li>Connect the ESP32-S3 <code>UART</code> USB-C port to your computer.</li>
+      <li>Click <strong>Install FusionGram</strong> below and choose the serial port.</li>
+      <li>Once flashed, connect your phone to Wi-Fi <code>FusionGram</code> (password <code>fusiongram</code>) and open <code>http://192.168.4.1</code>.</li>
+    </ol>
+    <p style="margin-top:16px">
+      <esp-web-install-button manifest="./manifest.json"></esp-web-install-button>
+    </p>
+  </div>
+
+  <div class="card">
+    <p style="margin:0">
+      Source, wiring guide, and protocol docs:
+      <a href="https://github.com/wyattearp/FusionGram">github.com/wyattearp/FusionGram</a>
+    </p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  test-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python3 -m unittest tests/test_fusiongram.py -v
+
+  test-firmware-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install platformio
+      - working-directory: firmware
+        run: pio test -e native -v
+
+  build-esp32s3:
+    runs-on: ubuntu-latest
+    needs: [test-python, test-firmware-native]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-esp32s3-${{ hashFiles('firmware/platformio.ini', 'firmware/sdkconfig.defaults') }}
+      - run: pip install platformio esptool
+      - working-directory: firmware
+        run: pio run -e esp32-s3-devkitc-1
+      - name: Merge flashable ESP32-S3 binary
+        working-directory: firmware/.pio/build/esp32-s3-devkitc-1
+        run: |
+          mkdir -p ../../../../dist
+          cp bootloader.bin partitions.bin firmware.bin ../../../../dist/
+          esptool.py --chip esp32s3 merge_bin \
+            -o ../../../../dist/fusiongram-esp32s3-merged.bin \
+            --flash_mode dio --flash_freq 80m --flash_size 16MB \
+            0x0 bootloader.bin \
+            0x8000 partitions.bin \
+            0x10000 firmware.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fusiongram-esp32s3-firmware
+          path: dist/
+
+  deploy-pages:
+    runs-on: ubuntu-latest
+    needs: [build-esp32s3]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fusiongram-esp32s3-firmware
+          path: dist
+      - name: Stage GitHub Pages site
+        run: |
+          mkdir -p _site
+          cp web/index.html web/manifest.json dist/fusiongram-esp32s3-merged.bin _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    runs-on: ubuntu-latest
+    needs: [build-esp32s3]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fusiongram-esp32s3-firmware
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
