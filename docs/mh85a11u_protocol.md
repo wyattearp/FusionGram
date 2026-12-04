@@ -122,3 +122,11 @@ ESP32-S3 (USB Host)                           FTM-300D Sub CPU (USB Device)
 - `0xD4` → `[90]`, `EP1 IN` → `[1, 0, 90]`.
 - `0xD1` → `EP2 OUT` (5,420 B baseline 320×240 JPEG) → `0xD2`: radio displayed JPEG preview with Save/Send prompt.
 - `0xD3(1)` → 300 ms → `0xD3(0)`: radio keyed up and transmitted the JPEG over C4FM RF.
+
+---
+
+## 7. Backlog / Future Experiments
+
+- **JPEG Polyglot / MPF (320×240 preview + embedded HD image):** Append a higher-resolution JPEG/WebP trailer after `0xFF 0xD9` (EOI) within the `< 81,920 B` (`0x14000`) SRAM cap. Standard radio decoders stop at `0xFF 0xD9` and render the 320×240 preview normally; test live whether FTM-300D TX/RX preserves all `g_usb_jpeg_expected_len` bytes past `0xFF 0xD9` onto the receiving radio's microSD card.
+- **No Stock USB Readback:** Stock `USB0` firmware has no Bulk IN endpoint or SD read command (`EP0 0xD4` = 1 B quality, `EP1 IN` = 3 B status only). Pulling `I:\PHOTO\` over USB would require patching the RX64M Sub CPU firmware (see [hardware_interface.md](hardware_interface.md#4-future-research-internal-bluetooth-btm770p--sub-cpu-patching)).
+
