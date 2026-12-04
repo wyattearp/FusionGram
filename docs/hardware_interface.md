@@ -50,3 +50,17 @@ The ESP32-S3 has native USB-OTG Host (`GPIO19` = `D-`, `GPIO20` = `D+`, 3.3 V na
 - **ESD/TVS:** Low-capacitance USB ESD array (e.g. `USBLC6-2SC6` or `TPD2E2U06`) directly on `D+`, `D-`, and `VBUS` at the connector.
 - **Series damping:** `22 Ω` series resistors on `D+` / `D-` (matching the radio's `R2188`/`R2189`) + common-mode choke on the USB pair.
 - **RF immunity:** Snap-on **mix-31 / mix-43 ferrite choke** on the USB harness near the control head and house the dongle in a shielded metal or conductive-lined enclosure.
+
+---
+
+## 4. Future Research: Internal Bluetooth (`BTM770P`) & Sub CPU Patching
+
+> **Status:** Documented for future exploration — **not practical** for a zero-disassembly / low-cost user workflow compared to the external ESP32-S3 USB-OTG dongle.
+
+### Findings from `PANEL-1` (p. 47) & `FTM-300D_SUB_ver12.bin`
+- **Sub CPU (`Q2080`, RX64M) OS & Flash:** Bare-metal superloop (`FUN_fff1a8d2`, interrupt-driven via `INTB` @ `0xFFF18F70`) with **480 KB of empty `0xFF` flash** (`120 × 4 KB` blocks). JTAG pads (`TP2082–TP2085`: `TMS`, `TDI`, `TCK`, `TDO`) + `MD`/`RESET` are exposed on the PANEL PCB, and the official USB Boot Mode (`MD=0`) updater performs no cryptographic signature verification.
+- **Internal Bluetooth Module (`MD2301`, `BTM770P`):** Mounted on the PANEL Unit, wired to the Sub CPU over UART (`BTTXD`/`BTRXD`/`BTRESET`). Stock firmware only exposes Bluetooth Classic **HFP/HSP** headset audio & AT commands (`SCAN`, `FIND`, `PAIR`, `PINF`, `LINK`, `SCOL=1/0`, `SCOI`, `TXAT`, `RXAT`, `ERAT`, `HELL` @ `0xFFF83F11–0xFFF84040`) — zero SPP or BLE/GATT data paths exist in stock firmware.
+- **Potential Zero-Dongle Mod Path (Greenfield):** `BTM770P` (Rayson BTM-770 family) uses a **Qualcomm/CSR8670** dual-mode SoC (Bluetooth 4.0 Classic + BLE) with SPI programming pads exposed on `PANEL-1` (`TP2087–TP2090`). Enabling direct phone-to-radio BLE/SPP image transfer without an external dongle would require:
+  1. Reflashing `BTM770P` via CSR SPI using Qualcomm's BlueLab/ADK/PSTOOL to expose a BLE GATT or SPP UART bridge alongside HFP.
+  2. Patching `FTM-300D_SUB_ver12.bin` (using free flash + Renesas Flash Programmer) to receive JPEG chunks over `BTTXD`/`BTRXD` into external SRAM `0x070E1000` and invoke `usb_cb_on_d1_start` (`0xFFF1C173`) / `usb_cb_on_d2_done` (`0xFFF1C189`).
+
