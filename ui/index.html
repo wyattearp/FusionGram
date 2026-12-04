@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>FusionGram — Yaesu C4FM Snapshot</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>FusionGram</h1>
+    <span id="status" class="pill" title="Click to re-probe radio">Checking…</span>
+  </header>
+
+  <section id="warnBox" class="warn-box" hidden>
+    <strong>Unverified USB device detected</strong> — transfers blocked until bypassed.
+    <pre id="warnDump"></pre>
+    <div class="row">
+      <button id="btnCopy" type="button" class="btn-prev">Copy Descriptor</button>
+      <button id="btnBypass" type="button" class="btn-auto no-mt">Bypass &amp; Try Anyway</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <label class="file-btn">
+      Choose or Take Photo
+      <input id="file" type="file" accept="image/*" hidden>
+    </label>
+    <div class="preview-wrap">
+      <canvas id="canvas" width="320" height="240"></canvas>
+      <span id="placeholder">320×240 QVGA Potato Preview</span>
+    </div>
+    <div class="meta">
+      <span id="metaSize">—</span>
+      <span id="metaTx">—</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div>
+        <label for="callsign">Callsign Stamp</label>
+        <input id="callsign" type="text" placeholder="DE KD8AQS" maxlength="24">
+      </div>
+      <div>
+        <label for="fit">Crop / Fit</label>
+        <select id="fit">
+          <option value="cover">Crop 4:3</option>
+          <option value="contain">Letterbox</option>
+        </select>
+      </div>
+    </div>
+    <label for="targetKb">Target Size: <strong id="kbVal">18</strong> KB <span class="muted">(max 79 KB)</span></label>
+    <input id="targetKb" type="range" min="8" max="60" value="18">
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <button id="btnPrev" type="button" class="btn-prev" disabled>Preview on Radio</button>
+      <button id="btnTx" type="button" class="btn-tx">Transmit RF</button>
+    </div>
+    <button id="btnAuto" type="button" class="btn-auto" disabled>Preview + Auto-TX (3.5s)</button>
+    <div id="log">Ready.</div>
+  </section>
+
+  <script src="/app.js"></script>
+</body>
+</html>

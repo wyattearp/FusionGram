@@ -146,6 +146,56 @@ class PyUSBTransport:
         return int(self._dev.write(EP_BULK_OUT, data, timeout=timeout_ms))
 
 
+class MockUsbTransport:
+    """In-memory mock FTM-300D transport for local UI testing (--mock)."""
+
+    def __init__(self, mode: str = "verified", quality: int = 90, resolution: int = 0) -> None:
+        self.mode = mode  # "verified" | "unverified" | "disconnected"
+        self.quality = quality
+        self.resolution = resolution
+        self.last_jpeg: bytes = b""
+        self._buf = bytearray()
+
+    def inspect_device(self) -> DeviceDescriptorInfo | None:
+        if self.mode == "disconnected":
+            return None
+        pid = FTM300D_PID if self.mode == "verified" else 0x0042
+        return DeviceDescriptorInfo(
+            vid=YAESU_VID,
+            pid=pid,
+            bcd_device=0x0100,
+            dev_class=VERIFIED_CLASS,
+            dev_subclass=VERIFIED_SUBCLASS,
+            dev_protocol=0x00,
+            endpoints=("0x02(attr=2,max=64)", "0x81(attr=3,max=64)"),
+        )
+
+    def open_and_reset(self) -> None:
+        if self.mode == "disconnected":
+            raise RuntimeError("Mock radio disconnected")
+        self._buf.clear()
+
+    def close(self) -> None:
+        pass
+
+    def ctrl_in(self, b_request: int, w_value: int, w_index: int, length: int) -> bytes:
+        return bytes([self.quality])[:length]
+
+    def ctrl_out(self, b_request: int, w_value: int, w_index: int) -> None:
+        if b_request == REQ_END_JPEG:
+            self.last_jpeg = bytes(self._buf)
+            print(f"[MOCK FTM-300D] 0xD2 transfer complete ({len(self.last_jpeg)} B)")
+        elif b_request == REQ_TX_TRIGGER:
+            print(f"[MOCK FTM-300D] 0xD3 TX trigger -> {w_value}")
+
+    def int_in(self, length: int, timeout_ms: int) -> bytes:
+        return bytes([0x01, self.resolution, self.quality])
+
+    def bulk_out(self, data: bytes, timeout_ms: int) -> int:
+        self._buf.extend(data)
+        return len(data)
+
+
 class FTM300DClient:
     """Thread-safe MH-85A11U protocol client with unverified-device safety gate."""
 
