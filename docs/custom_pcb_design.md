@@ -51,7 +51,12 @@ A cable-less, single-plug PCB that plugs directly into the FTM-300D control head
 ### USB Data & 50 W RF/ESD Front-End
 - `J1` Pin 2 (`D-`) / Pin 3 (`D+`) → **`U4` `USBLC6-2SC6`** (low-cap ESD array) → **`R1`/`R2` `22 Ω` 1%** series damping → `U3` `GPIO19` (`USB_D-`) / `GPIO20` (`USB_D+`).
 - `J1` Pin 5 & 10 (`GND`) + metal shell → solid inner GND plane (shell tied via `1 MΩ // 4.7 nF` or direct star ground at connector).
-- `J1` Pin 9 (`MIC/USBPTT`): Leave unconnected (test pad only).
+
+### Optional Analog TX Audio + PTT (`J1` Pin 9 `MIC` / `USBPTT`, ~\$0.15 BOM)
+Since the 10-pin plug already exposes Pin 9, adding 2 spare ESP32-S3 GPIOs + a handful of passives unlocks **analog voice, APRS, and SSTV TX** alongside C4FM Snapshot:
+- **PTT (`GPIO5` → `Q2` `2N7002` + `1 kΩ`):** Open-drain pull-down on Pin 9 (trips `Q2181` → `P80` `USBPTT` without shorting AC mic audio).
+- **Audio TX (`GPIO6` PDM/PWM → RC filter + `1 µF` AC cap + `~10:1` divider → Pin 9):** Scales 3.3 Vpp ESP32-S3 PDM/PWM audio down to electret mic level (`USBMIC`).
+- **Limitation:** `J2180` has **no RX audio output pin** (MH-85A11U has no speaker), so Pin 9 is **TX-only**.
 
 ### Programming / Debug
 - **Option A (smallest):** 6-pin pogo/Tag-Connect pads (`3V3`, `GND`, `TX0`, `RX0`, `IO0/BOOT`, `EN`) for factory flashing via USB-UART jig.
