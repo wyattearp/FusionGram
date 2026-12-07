@@ -1,4 +1,4 @@
-# Hardware Interface & Electrical Audit — FTM-300D `J2180` DATA Jack
+# Hardware Interface & Electrical Audit - FTM-300D `J2180` DATA Jack
 
 Verified from the **FTM-300DR/DE Technical Supplement** (`PANEL-1` Circuit Diagram, p. 47) and live hardware testing on Raspberry Pi 5.
 
@@ -6,7 +6,7 @@ Verified from the **FTM-300DR/DE Technical Supplement** (`PANEL-1` Circuit Diagr
 
 ## 1. Control Head DATA Jack (`J2180`, P/N `P1091456`) Pinout
 
-`J2180` is a **10-pin Mini-USB** receptacle (accepts a standard 5-pin **Mini-B** USB plug on pins 1–5; Yaesu accessory signals on upper row pins 6–11):
+`J2180` is a **10-pin Mini-USB** receptacle (accepts a standard 5-pin **Mini-B** USB plug on pins 1-5; Yaesu accessory signals on upper row pins 6-11):
 
 | Pin | Net (`PANEL-1`) | Destination on `Q2080` (`R5F564MLDDFB`) | Electrical Notes |
 | :--- | :--- | :--- | :--- |
@@ -16,28 +16,17 @@ Verified from the **FTM-300DR/DE Technical Supplement** (`PANEL-1` Circuit Diagr
 | **4** | `NC` | Unconnected | Standard USB ID pin (not wired on radio). |
 | **5** | `GND` | Ground | Common USB ground reference. |
 | **6** | `SW9V` | Switched 9 V rail (via `FB2304`, `D2184` UDZS20B) | **Switched 9 V power output** from the radio (powers physical MH-85A11U). Not touched by a standard 5-pin USB plug. |
-| **7–8** | — | Unconnected / Shield | — |
+| **7-8** | - | Unconnected / Shield | - |
 | **9** | `MIC` / `USBPTT` | Analog `USBMIC` + `Q2181` DTA144EE → Pin 65 `P80` (`USBPTT`) | Analog microphone & hardware PTT input (not required for USB Snapshot). |
-| **10–11** | `GND` | Ground (via `FB2180`) | Shield / ground. |
+| **10-11** | `GND` | Ground (via `FB2180`) | Shield / ground. |
 
 *(Note: `J2300` on `PANEL-1` is the separate 4-pin 2.5 mm **EXT GPS** RS-232 jack via `ADM3202ARU`, not the camera interface.)*
 
 ---
 
-## 2. Option A: Raspberry Pi / Pi Zero W (Zero Custom Wiring)
+## 2. Option A: ESP32-S3 USB-OTG Host Dongle *(Live Verified)*
 
-Uses only pins 1–5 via a standard off-the-shelf data USB cable:
-- **Pi 4 / Pi 5:** Standard **USB-A to Mini-USB (Mini-B)** data cable. Use a **stable 5 V wall/car PSU** (under-powered battery supplies can trip USB port over-current).
-- **Pi Zero W / Zero 2 W:**
-  - `PWR IN` port ← 5 V USB power (car USB / wall / power bank).
-  - `USB` (OTG) port → off-the-shelf **Micro-USB OTG adapter** (ID grounded) → standard **USB-A to Mini-USB (Mini-B)** data cable to `J2180`.
-  - Host drives +5 V onto Pin 1 (`VBUS`), triggering `VBINT` → `26aa:0000` enumeration.
-
----
-
-## 3. Option B: ESP32-S3 USB-OTG Host Dongle *(Live Verified)*
-
-The ESP32-S3 has native USB-OTG Host (`GPIO19` = `D-`, `GPIO20` = `D+`, 3.3 V native USB PHY — no level shifter needed on `D+`/`D-`).
+The ESP32-S3 has native USB-OTG Host (`GPIO19` = `D-`, `GPIO20` = `D+`, 3.3 V native USB PHY - no level shifter needed on `D+`/`D-`).
 
 ### Power Options
 1. **Single-Cable Radio-Powered (Standard 5-pin Mini-USB, Verified Live):**
@@ -46,6 +35,13 @@ The ESP32-S3 has native USB-OTG Host (`GPIO19` = `D-`, `GPIO20` = `D+`, 3.3 V na
 2. **Optional 10-Pin/11-Pin `SW9V` Tap (for Pin 9 `MIC/USBPTT` or >500 mA):**
    - Tap **`J2180` Pin 6 (`SW9V`, ~9 V)** → 9 V → 5 V buck only if exceeding `F2180`'s 500 mA limit or adding Pin 9 analog voice/APRS TX.
 
+### Flashing vs. Operation Ports (`ESP32-S3-DevKitC-1`)
+- **`COM` / `UART` port (USB-to-UART bridge, e.g. CH343):** Use for `esptool` / `pio upload` / [Web Flasher](https://blog.hackerforhire.org/FusionGram/) (auto-resets into ROM bootloader).
+- **`USB` port (native ESP32-S3 USB-OTG):** Plug into the FTM-300D `J2180` Mini-USB cable for radio-powered operation. *(Can also flash via `USB` only if you manually hold `BOOT`, tap `RST`, and release `BOOT` to enter ROM bootloader.)*
+
+### Enclosure
+- **Temporary off-the-shelf case:** [ESP32-S3 Dev Board Case (44 pins)](https://www.crealitycloud.com/model-detail/esp32-s3-dev-board-case-44-pins?source=3) (verified fit; uses more plastic than necessary - a slimmer FusionGram-specific case is planned).
+
 ### RF & ESD Protection (50 W VHF/UHF Environment)
 - **ESD/TVS:** Low-capacitance USB ESD array (e.g. `USBLC6-2SC6` or `TPD2E2U06`) directly on `D+`, `D-`, and `VBUS` at the connector.
 - **Series damping:** `22 Ω` series resistors on `D+` / `D-` (matching the radio's `R2188`/`R2189`) + common-mode choke on the USB pair.
@@ -53,14 +49,25 @@ The ESP32-S3 has native USB-OTG Host (`GPIO19` = `D-`, `GPIO20` = `D+`, 3.3 V na
 
 ---
 
+## 3. Option B: Raspberry Pi / Pi Zero W (Zero Custom Wiring)
+
+Uses only pins 1-5 via a standard off-the-shelf data USB cable:
+- **Pi 4 / Pi 5:** Standard **USB-A to Mini-USB (Mini-B)** data cable. Use a **stable 5 V wall/car PSU** (under-powered battery supplies can trip USB port over-current).
+- **Pi Zero W / Zero 2 W:**
+  - `PWR IN` port ← 5 V USB power (car USB / wall / power bank).
+  - `USB` (OTG) port → off-the-shelf **Micro-USB OTG adapter** (ID grounded) → standard **USB-A to Mini-USB (Mini-B)** data cable to `J2180`.
+  - Host drives +5 V onto Pin 1 (`VBUS`), triggering `VBINT` → `26aa:0000` enumeration.
+
+---
+
 ## 4. Future Research: Internal Bluetooth (`BTM770P`) & Sub CPU Patching
 
-> **Status:** Documented for future exploration — **not practical** for a zero-disassembly / low-cost user workflow compared to the external ESP32-S3 USB-OTG dongle.
+> **Status:** Documented for future exploration - **not practical** for a zero-disassembly / low-cost user workflow compared to the external ESP32-S3 USB-OTG dongle.
 
 ### Findings from `PANEL-1` (p. 47) & `FTM-300D_SUB_ver12.bin`
-- **Sub CPU (`Q2080`, RX64M) OS & Flash:** Bare-metal superloop (`FUN_fff1a8d2`, interrupt-driven via `INTB` @ `0xFFF18F70`) with **480 KB of empty `0xFF` flash** (`120 × 4 KB` blocks). JTAG pads (`TP2082–TP2085`: `TMS`, `TDI`, `TCK`, `TDO`) + `MD`/`RESET` are exposed on the PANEL PCB, and the official USB Boot Mode (`MD=0`) updater performs no cryptographic signature verification.
-- **Internal Bluetooth Module (`MD2301`, `BTM770P`):** Mounted on the PANEL Unit, wired to the Sub CPU over UART (`BTTXD`/`BTRXD`/`BTRESET`). Stock firmware only exposes Bluetooth Classic **HFP/HSP** headset audio & AT commands (`SCAN`, `FIND`, `PAIR`, `PINF`, `LINK`, `SCOL=1/0`, `SCOI`, `TXAT`, `RXAT`, `ERAT`, `HELL` @ `0xFFF83F11–0xFFF84040`) — zero SPP or BLE/GATT data paths exist in stock firmware.
-- **Potential Zero-Dongle Mod Path (Greenfield):** `BTM770P` (Rayson BTM-770 family) uses a **Qualcomm/CSR8670** dual-mode SoC (Bluetooth 4.0 Classic + BLE) with SPI programming pads exposed on `PANEL-1` (`TP2087–TP2090`). Enabling direct phone-to-radio BLE/SPP image transfer without an external dongle would require:
+- **Sub CPU (`Q2080`, RX64M) OS & Flash:** Bare-metal superloop (`FUN_fff1a8d2`, interrupt-driven via `INTB` @ `0xFFF18F70`) with **480 KB of empty `0xFF` flash** (`120 × 4 KB` blocks). JTAG pads (`TP2082-TP2085`: `TMS`, `TDI`, `TCK`, `TDO`) + `MD`/`RESET` are exposed on the PANEL PCB, and the official USB Boot Mode (`MD=0`) updater performs no cryptographic signature verification.
+- **Internal Bluetooth Module (`MD2301`, `BTM770P`):** Mounted on the PANEL Unit, wired to the Sub CPU over UART (`BTTXD`/`BTRXD`/`BTRESET`). Stock firmware only exposes Bluetooth Classic **HFP/HSP** headset audio & AT commands (`SCAN`, `FIND`, `PAIR`, `PINF`, `LINK`, `SCOL=1/0`, `SCOI`, `TXAT`, `RXAT`, `ERAT`, `HELL` @ `0xFFF83F11-0xFFF84040`) - zero SPP or BLE/GATT data paths exist in stock firmware.
+- **Potential Zero-Dongle Mod Path (Greenfield):** `BTM770P` (Rayson BTM-770 family) uses a **Qualcomm/CSR8670** dual-mode SoC (Bluetooth 4.0 Classic + BLE) with SPI programming pads exposed on `PANEL-1` (`TP2087-TP2090`). Enabling direct phone-to-radio BLE/SPP image transfer without an external dongle would require:
   1. Reflashing `BTM770P` via CSR SPI using Qualcomm's BlueLab/ADK/PSTOOL to expose a BLE GATT or SPP UART bridge alongside HFP.
   2. Patching `FTM-300D_SUB_ver12.bin` (using free flash + Renesas Flash Programmer) to receive JPEG chunks over `BTTXD`/`BTRXD` into external SRAM `0x070E1000` and invoke `usb_cb_on_d1_start` (`0xFFF1C173`) / `usb_cb_on_d2_done` (`0xFFF1C189`).
 

@@ -1,12 +1,12 @@
 # Yaesu FTM-300D ↔ MH-85A11U Protocol Specification
 
-Derived directly from `FTM-300D_SUB_ver12(ENG).exe` (unpacked 4 MB Renesas RX64M `R5F564MLDDFB` firmware, mapped `0xFFC00000–0xFFFFFFFF`) and the FTM-300DR/DE Technical Supplement (`PANEL-1` schematic, p. 47).
+Derived directly from `FTM-300D_SUB_ver12(ENG).exe` (unpacked 4 MB Renesas RX64M `R5F564MLDDFB` firmware, mapped `0xFFC00000-0xFFFFFFFF`) and the FTM-300DR/DE Technical Supplement (`PANEL-1` schematic, p. 47).
 
 ---
 
 ## 1. Architecture & USB Role Reversal
 
-Contrary to older serial camera mics, the FTM-300D control-head DATA jack (`J2180`, P/N `P1091456`) uses **native USB 2.0 Full-Speed** on the RX64M `USB0` peripheral (`0x000A0000`) — **not UART**.
+Contrary to older serial camera mics, the FTM-300D control-head DATA jack (`J2180`, P/N `P1091456`) uses **native USB 2.0 Full-Speed** on the RX64M `USB0` peripheral (`0x000A0000`) - **not UART**.
 
 | Device | USB Role | Controller / Notes |
 | :--- | :--- | :--- |
@@ -48,8 +48,8 @@ EP1 IN    (7B): 07 05 81 03 40 00 19
 
 | Endpoint | Address | Direction | Transfer Type | Max Packet | Interval | RX64M Pipe / FIFO | Purpose |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **EP0** | `0x00` | Control | Control | 64 B | — | `DCP` / `CFIFO` | Enumeration & vendor commands (`0xD1`–`0xD4`) |
-| **EP2 OUT** | `0x02` | Host → Radio | **Bulk** | 64 B | — | `PIPE1` / `D0FIFO` | Raw JPEG byte stream into external SRAM (`0x070E1000`) |
+| **EP0** | `0x00` | Control | Control | 64 B | - | `DCP` / `CFIFO` | Enumeration & vendor commands (`0xD1`-`0xD4`) |
+| **EP2 OUT** | `0x02` | Host → Radio | **Bulk** | 64 B | - | `PIPE1` / `D0FIFO` | Raw JPEG byte stream into external SRAM (`0x070E1000`) |
 | **EP1 IN** | `0x81` | Radio → Host | **Interrupt** | 64 B | 25 ms | `PIPE6` / `D1FIFO` | 3-byte radio config/status report |
 
 ---
@@ -90,7 +90,7 @@ The FTM-300D dispatches solely on `bRequest` (ignoring `bmRequestType` vendor bi
 - **Buffer:** External 1 MB SRAM (`Q2120`, `IS62WV51216EBLL`) at `0x070E1000`, hard cap **`0x14000` bytes (81,920 bytes)**.
 - **Checksums / ACKs:** Handled entirely by USB 2.0 hardware CRC16 + ACK/NAK/STALL. No application-layer checksum or sequence header.
 - **Overflow / Out-of-State:** If `DAT_000573cc != 1`, packet length is `0`, or `(write_ptr + pkt_len - 0x070E1000) > 0x14000`, `D0FIFOCTR.BCLR` (`0x4000`) discards the packet.
-- **Critical Firmware Quirk — DATA0/DATA1 Toggle Desync:** `SET_CONFIGURATION` (`0x09`), `CLEAR_FEATURE` (`0x01`), and `0xD1` do **not** clear `PIPE1`'s sequence toggle (`SQCLR`); only a **USB Bus Reset (`DVST`)** calls `usb0_reset_pipes()` (`USB0_PIPE1CTR |= 0x100`). If a host resets its EP2 OUT toggle to DATA0 (e.g., via `SET_CONFIGURATION`) after an odd-packet-count transfer, the RX64M hardware ACKs and silently discards the first 64 bytes (`0xFF 0xD8` SOI header), causing the JPEG decoder (`FUN_fff6511b`) to fail and render solid black. **Fix:** Either keep a single persistent USB Host session (never re-send `SET_CONFIGURATION` without a USB Bus Reset) or issue a USB Bus Reset before reconfiguring.
+- **Critical Firmware Quirk - DATA0/DATA1 Toggle Desync:** `SET_CONFIGURATION` (`0x09`), `CLEAR_FEATURE` (`0x01`), and `0xD1` do **not** clear `PIPE1`'s sequence toggle (`SQCLR`); only a **USB Bus Reset (`DVST`)** calls `usb0_reset_pipes()` (`USB0_PIPE1CTR |= 0x100`). If a host resets its EP2 OUT toggle to DATA0 (e.g., via `SET_CONFIGURATION`) after an odd-packet-count transfer, the RX64M hardware ACKs and silently discards the first 64 bytes (`0xFF 0xD8` SOI header), causing the JPEG decoder (`FUN_fff6511b`) to fail and render solid black. **Fix:** Either keep a single persistent USB Host session (never re-send `SET_CONFIGURATION` without a USB Bus Reset) or issue a USB Bus Reset before reconfiguring.
 
 ---
 

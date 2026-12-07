@@ -1,10 +1,10 @@
-# Custom Hardware Layout: Radio-Powered "Side-Flag" ESP32-S3 Dongle
+# Custom Hardware Layout: Radio-Powered "Side-Flag" ESP32-S3 Dongle (unverified)
 
-A cable-less, single-plug PCB that plugs directly into the FTM-300D control head's **`J2180` DATA jack** and stands vertically like a small flag off the side of the control head — powered **100% by the radio**.
+A cable-less, single-plug PCB that plugs directly into the FTM-300D control head's **`J2180` DATA jack** and stands vertically like a small flag off the side of the control head - powered **100% by the radio**.
 
 > **Verified Power Finding (2026-12-06):** `main_init` (`0xFFF1A779` → `FUN_fff1c327(1)`) turns `VBUSCONT` ON at boot, so the FTM-300D already supplies **+5 V (0.5 A fused via `F2180`) on `J2180` Pin 1 (`VBUS`)**.
 >
-> **Result:** A Snapshot-only "Side-Flag" PCB needs **only a standard 5-pin Mini-USB Male plug** and a **3.3 V LDO** — no 11-pin `AXJ` plug and no 9 V→5 V buck converter required! *(Keep the 11-pin `AXJ` + `SW9V` path only as an optional upgrade for Pin 9 analog `MIC/USBPTT`.)*
+> **Result:** A Snapshot-only "Side-Flag" PCB needs **only a standard 5-pin Mini-USB Male plug** and a **3.3 V LDO** - no 11-pin `AXJ` plug and no 9 V→5 V buck converter required! *(Keep the 11-pin `AXJ` + `SW9V` path only as an optional upgrade for Pin 9 analog `MIC/USBPTT`.)*
 
 ---
 
@@ -40,7 +40,7 @@ A cable-less, single-plug PCB that plugs directly into the FTM-300D control head
   - `F1`: 500 mA resettable PTC polyfuse + `D1`: `SMBJ5.0A` TVS diode + `FB1` ferrite bead (`600 Ω @ 100 MHz`) + `22 µF` X7R decoupling.
 - **3.3 V LDO (`U1`, `AP2112K-3.3` or `TLV75533P`, 600 mA):**
   - Steps radio `5.0 V` → `3.3 V` for `U2` (`ESP32-S3-MINI-1-N4R2`).
-  - Place a **`220 µF` low-ESR bulk capacitor** on `3.3 V` right next to `U2` so Wi-Fi TX bursts (~300–350 mA) stay well inside `F2180`'s 500 mA budget without browning out `VBUS`.
+  - Place a **`220 µF` low-ESR bulk capacitor** on `3.3 V` right next to `U2` so Wi-Fi TX bursts (~300-350 mA) stay well inside `F2180`'s 500 mA budget without browning out `VBUS`.
 
 ### USB Data & 50 W RF/ESD Front-End
 - `J1` Pin 2 (`D-`) / Pin 3 (`D+`) → **`U3` `USBLC6-2SC6`** (low-cap ESD array) → **`R1`/`R2` `22 Ω` 1%** series damping → `U2` `GPIO19` (`USB_D-`) / `GPIO20` (`USB_D+`).
@@ -48,17 +48,17 @@ A cable-less, single-plug PCB that plugs directly into the FTM-300D control head
 
 ### Programming / Debug
 - **Option A (smallest):** 6-pin pogo/Tag-Connect pads (`3V3`, `GND`, `TX0`, `RX0`, `IO0/BOOT`, `EN`) for factory flashing via USB-UART jig.
-- **Option B (field-reflashable via Web Flasher):** Small top/side **USB-C receptacle** wired to a `CH340K` (MSOP-10) on `TX0`/`RX0` with auto-reset transistors + Schottky isolation on `5V` — lets end users reflash from https://blog.hackerforhire.org/FusionGram/.
+- **Option B (field-reflashable via Web Flasher):** Small top/side **USB-C receptacle** wired to a `CH340K` (MSOP-10) on `TX0`/`RX0` with auto-reset transistors + Schottky isolation on `5V` - lets end users reflash from https://blog.hackerforhire.org/FusionGram/.
 
 ### Optional Rev-2 Upgrade: Analog TX Audio + PTT (`J2180` Pin 9 `MIC` / `USBPTT`, ~\$0.15 BOM)
-Requires swapping `J1` to the **11-pin Honda/HTK `AXJ` male plug** (`J2180` mates with `AXJ436540G-M`, pins 6–11 on the upper row) and routing 2 spare GPIOs to Pin 9:
+Requires swapping `J1` to the **11-pin Honda/HTK `AXJ` male plug** (`J2180` mates with `AXJ436540G-M`, pins 6-11 on the upper row) and routing 2 spare GPIOs to Pin 9:
 - **PTT (`GPIO5` → `Q2` `2N7002` + `1 kΩ`):** Open-drain pull-down on Pin 9 (trips `Q2181` → `P80` `USBPTT` without shorting AC mic audio).
 - **Audio TX (`GPIO6` PDM/PWM → RC filter + `1 µF` AC cap + `~10:1` divider → Pin 9):** Scales 3.3 Vpp ESP32-S3 PDM/PWM audio down to electret mic level (`USBMIC`) for analog voice, APRS, or SSTV TX.
 - **Limitation:** `J2180` has **no RX audio output pin** (MH-85A11U has no speaker), so Pin 9 is **TX-only**.
 
 ---
 
-## 3. Estimated BOM (Snapshot-Only Rev 1, JLCPCB PCBA Qty 20–50)
+## 3. Estimated BOM (Snapshot-Only Rev 1, JLCPCB PCBA Qty 20-50)
 
 | Ref | Component | Spec / Part | Est. Unit Cost |
 | :--- | :--- | :--- | ---: |
