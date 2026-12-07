@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "main.c"
+        "dns_server.c"
         "usb_host_yaesu.c"
         "wifi_ap_web.c"
         "../lib/mh85_core/mh85_protocol.c"

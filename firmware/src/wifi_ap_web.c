@@ -8,6 +8,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
+#include "dns_server.h"
 #include "mh85_protocol.h"
 #include "ui_assets_gen.h"
 #include "usb_host_yaesu.h"
@@ -135,6 +136,13 @@ static esp_err_t handle_tx(httpd_req_t *req) {
         : send_json(req, "500 Internal Server Error", "{\"error\":\"Radio not connected\"}");
 }
 
+static esp_err_t handle_captive_redirect(httpd_req_t *req, httpd_err_code_t err) {
+    (void)err;
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+    return httpd_resp_send(req, "Redirecting to FusionGram...", HTTPD_RESP_USE_STRLEN);
+}
+
 static esp_err_t start_softap(void) {
     esp_err_t err = esp_netif_init();
     if (err == ESP_OK) {
@@ -176,9 +184,13 @@ esp_err_t wifi_ap_web_start(void) {
         err = start_softap();
     }
     if (err == ESP_OK) {
+        err = dns_server_start();
+    }
+    if (err == ESP_OK) {
         httpd_handle_t server = NULL;
         httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
         cfg.stack_size = 8192;
+        cfg.max_uri_handlers = 12;
         err = httpd_start(&server, &cfg);
         if (err == ESP_OK) {
             const httpd_uri_t routes[] = {
@@ -195,7 +207,8 @@ esp_err_t wifi_ap_web_start(void) {
             for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
                 httpd_register_uri_handler(server, &routes[i]);
             }
-            ESP_LOGI(TAG, "SoftAP '%s' (pw '%s') -> http://192.168.4.1", AP_SSID, AP_PASS);
+            httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, handle_captive_redirect);
+            ESP_LOGI(TAG, "SoftAP '%s' (pw '%s') captive portal -> http://192.168.4.1", AP_SSID, AP_PASS);
         }
     }
     return err;
