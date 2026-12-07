@@ -22,9 +22,9 @@
 
   <div class="card">
     <ol>
-      <li>Connect the ESP32-S3 <code>UART</code> USB-C port to your computer.</li>
+      <li>Connect the ESP32-S3 <code>COM</code> / <code>UART</code> USB-C port to your computer. <em>(If using the <code>USB</code> port instead, hold <code>BOOT</code>, tap <code>RST</code>, release <code>BOOT</code> so it enters bootloader mode.)</em></li>
       <li>Click <strong>Install FusionGram</strong> below and choose the serial port.</li>
-      <li>Once flashed, connect your phone to Wi-Fi <code>FusionGram</code> (password <code>fusiongram</code>) and open <code>http://192.168.4.1</code>.</li>
+      <li>Once flashed, plug the ESP32-S3 <code>USB</code> port into the FTM-300D, connect your phone to Wi-Fi <code>FusionGram-&lt;id&gt;</code> (password <code>fusiongram</code>), and open <code>http://fusiongram.internal/</code>.</li>
     </ol>
     <p style="margin-top:16px">
       <esp-web-install-button manifest="./manifest.json"></esp-web-install-button>

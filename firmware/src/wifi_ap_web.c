@@ -6,6 +6,7 @@
 #include "esp_event.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "dns_server.h"
@@ -15,9 +16,11 @@
 
 static const char *TAG = "wifi_web";
 
-#define AP_SSID "FusionGram"
-#define AP_PASS "fusiongram"
-#define AP_CHAN 6
+#define AP_SSID_PREFIX "FusionGram"
+#define AP_PASS        "fusiongram"
+#define AP_CHAN        6
+
+static char s_ap_ssid[33] = AP_SSID_PREFIX;
 
 static uint8_t *s_jpeg_buf = NULL;
 
@@ -154,10 +157,15 @@ static esp_err_t start_softap(void) {
         err = esp_wifi_init(&cfg);
     }
     if (err == ESP_OK) {
+        uint8_t mac[6] = {0};
+        esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+        snprintf(s_ap_ssid, sizeof(s_ap_ssid), "%s-%02x%02x%02x",
+                 AP_SSID_PREFIX, mac[3], mac[4], mac[5]);
+
         wifi_config_t ap_cfg = {0};
-        strncpy((char *)ap_cfg.ap.ssid, AP_SSID, sizeof(ap_cfg.ap.ssid) - 1);
+        strncpy((char *)ap_cfg.ap.ssid, s_ap_ssid, sizeof(ap_cfg.ap.ssid) - 1);
         strncpy((char *)ap_cfg.ap.password, AP_PASS, sizeof(ap_cfg.ap.password) - 1);
-        ap_cfg.ap.ssid_len = (uint8_t)strlen(AP_SSID);
+        ap_cfg.ap.ssid_len = (uint8_t)strlen(s_ap_ssid);
         ap_cfg.ap.channel = AP_CHAN;
         ap_cfg.ap.max_connection = 4;
         ap_cfg.ap.authmode = WIFI_AUTH_WPA2_PSK;
@@ -208,7 +216,7 @@ esp_err_t wifi_ap_web_start(void) {
                 httpd_register_uri_handler(server, &routes[i]);
             }
             httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, handle_captive_redirect);
-            ESP_LOGI(TAG, "SoftAP '%s' (pw '%s') captive portal -> http://192.168.4.1", AP_SSID, AP_PASS);
+            ESP_LOGI(TAG, "SoftAP '%s' (pw '%s') captive portal -> http://fusiongram.internal/", s_ap_ssid, AP_PASS);
         }
     }
     return err;
