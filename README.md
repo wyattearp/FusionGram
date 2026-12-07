@@ -3,8 +3,8 @@
 **FusionGram** celebrates turning a modern smartphone photo into a glorious **320×240 QVGA potato** — and transmitting it over **Yaesu System Fusion (C4FM Snapshot / Data FR)** on an **FTM-300D** without a physical MH-85A11U camera microphone.
 
 One shared mobile Web UI (`ui/`) runs identically on:
+- **ESP32-S3-DevKitC-1-N16R8** *(live RF verified on FTM-300DR — 100% radio-powered via a single standard USB-C-to-Mini-USB cable!)*
 - **Raspberry Pi / Pi Zero W** *(live RF verified on FTM-300DR)*
-- **ESP32-S3-DevKitC-1-N16R8** *(CI-built & Unity mock-tested; awaiting live hardware verification)*
 - **Local `--mock` dev server** *(test UI & unverified-device safety gate with zero radio hardware)*
 
 ---
@@ -67,11 +67,12 @@ sudo systemctl enable --now fusiongram
 
 ---
 
-## Option 2: ESP32-S3 Standalone Dongle *(CI-Built & Mock-Tested; Live Test Pending)*
+## Option 2: ESP32-S3 Standalone Dongle *(Live RF Verified — Single Cable, Radio-Powered)*
 
-Turns a ~\$7 **ESP32-S3-DevKitC-1-N16R8** (16 MB Flash, 8 MB Octal PSRAM, dual USB-C) into a self-contained Wi-Fi SoftAP + USB Host dongle:
+Turns a ~\$7 **ESP32-S3-DevKitC-1-N16R8** (16 MB Flash, 8 MB Octal PSRAM, dual USB-C) into a self-contained, **radio-powered** Wi-Fi SoftAP + USB Host dongle with **zero external power**:
+- **Single Cable:** Plug a standard 5-pin **USB-C-to-Mini-USB** data cable from the ESP32-S3's **`USB`** (OTG) port straight into the FTM-300D control-head `J2180` DATA jack (leave the board's `USB-OTG` solder pad **open** — the radio powers the ESP32-S3 via `VBUS` Pin 1).
 - **Core 1:** ESP-IDF native USB-OTG Host (`GPIO19`/`GPIO20`) speaking `26AA:0000` (`0xD1`–`0xD4`, `EP2 OUT`, `EP1 IN`).
-- **Core 0:** Wi-Fi SoftAP (`SSID: FusionGram`, password `fusiongram`) serving the exact same `ui/` web app (auto-bundled at build time via `firmware/scripts/bundle_ui.py`) at `http://192.168.4.1`.
+- **Core 0:** Wi-Fi SoftAP (`SSID: FusionGram`, password `fusiongram`) + captive portal (`UDP :53` + HTTP `302` → `http://fusiongram.internal/`) serving the exact same `ui/` web app (auto-bundled at build time via `firmware/scripts/bundle_ui.py`).
 
 ### 1-Click Browser Flasher (No Dev Tools Needed)
 Plug the ESP32-S3 **`UART`** USB-C port into Chrome or Edge and flash directly from GitHub Pages:
@@ -120,6 +121,7 @@ Full specifications:
 
 ### Key Verified Findings
 - **Native USB, Not UART:** `J2180` (`P1091456`) routes pins 1–5 (`VBUS`, `D-`, `D+`, `NC`, `GND`) directly to RX64M `USB0`.
+- **Radio-Powered `VBUS` (Pin 1):** At boot (`main_init` `0xFFF1A779` → `FUN_fff1c327(1)`), the FTM-300D sets `VBUSCONT` HIGH, supplying **+5 V (0.5 A fused via `F2180`)** on `J2180` Pin 1. A standard 5-pin USB-C-to-Mini-USB cable powers the ESP32-S3 directly off the radio with zero external power or 10-pin hardware.
 - **USB Role Reversal:** **FTM-300D = USB 2.0 Full-Speed Device** (`VID=0x26AA`, `PID=0x0000`, `bcdDevice=0x0100`, class `0xFF/0x01/0x00`); **MH-85A11U / Pi / ESP32-S3 = USB Host**.
 - **Endpoints & Vendor Control Requests:**
   - `EP2 OUT` (`0x02`, Bulk, 64 B): Raw baseline JPEG bytes into external SRAM `0x070E1000` (cap `0x14000` = 81,920 B).

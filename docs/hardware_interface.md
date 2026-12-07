@@ -10,7 +10,7 @@ Verified from the **FTM-300DR/DE Technical Supplement** (`PANEL-1` Circuit Diagr
 
 | Pin | Net (`PANEL-1`) | Destination on `Q2080` (`R5F564MLDDFB`) | Electrical Notes |
 | :--- | :--- | :--- | :--- |
-| **1** | `VBUS` | `P16 VBUS` (via `F2180` 0.5 A fuse + `R2186` 18 kΩ / `R2185` 33 kΩ divider → ~3.2 V at 5 V) | **Sense input** for USB attach (`VBINT` → `DPRPU`). Radio 5 V output (`Q2314`/`Q2315`, `VBUSCONT` `P14`) is **OFF by default** in normal operation. |
+| **1** | `VBUS` | `P16 VBUS` (via `F2180` 0.5 A fuse + `R2186` 18 kΩ / `R2185` 33 kΩ divider → ~3.2 V) & `Q2314`/`Q2315` 5 V supply | **5 V Output + Sense:** `main_init` (`0xFFF1A779`) calls `FUN_fff1c327(1)` which sets `VBUSCONT` HIGH, outputting **+5 V (0.5 A fused via `F2180`)** on Pin 1 by default. Powers the ESP32-S3 directly with no external power supply. |
 | **2** | `D-` (`USB-`) | Pin 47 `USB_DM` (via `T2180` choke, `R2189` 22 Ω, `FB2081`, `D2183` UDZS6.8B) | USB 2.0 Full-Speed differential data (3.3 V signaling). |
 | **3** | `D+` (`USB+`) | Pin 48 `USB_DP` (via `T2180` choke, `R2188` 22 Ω, `FB2080`, `D2181` UDZS6.8B) | USB 2.0 Full-Speed differential data (1.5 kΩ pull-up enabled by RX64M on `VBUS` attach). |
 | **4** | `NC` | Unconnected | Standard USB ID pin (not wired on radio). |
@@ -35,16 +35,16 @@ Uses only pins 1–5 via a standard off-the-shelf data USB cable:
 
 ---
 
-## 3. Option B: Future Custom ESP32-S3 USB-OTG Host Dongle
+## 3. Option B: ESP32-S3 USB-OTG Host Dongle *(Live Verified)*
 
 The ESP32-S3 has native USB-OTG Host (`GPIO19` = `D-`, `GPIO20` = `D+`, 3.3 V native USB PHY — no level shifter needed on `D+`/`D-`).
 
 ### Power Options
-1. **External 5 V (Standard 5-pin USB plug):** Feed 5 V from USB-C power into the ESP32-S3 board's 5 V rail and out to `J2180` Pin 1 (`VBUS`) through a current-limited load switch (e.g. `AP2552` / `TPS2051`, 500 mA limit) + Schottky reverse-blocking diode.
-2. **Single-Cable Radio-Powered (10-pin plug, like MH-85A11U):**
-   - Tap **`J2180` Pin 6 (`SW9V`)** → compact synchronous buck converter (9 V → 5 V @ ≥500 mA, e.g. `TPS562201` or `MP1584`).
-   - 5 V rail powers the ESP32-S3 (via its 3.3 V LDO) **and** feeds `J2180` Pin 1 (`VBUS`) through a 1 kΩ resistor or Schottky diode + 500 mA polyfuse so the RX64M senses `VBUS` without back-powering risk.
-   - **Measure `SW9V` open-circuit voltage and current limit** on the radio with a multimeter before finalizing the buck regulator.
+1. **Single-Cable Radio-Powered (Standard 5-pin Mini-USB, Verified Live):**
+   - Because the FTM-300D drives **+5 V (0.5 A fused via `F2180`)** onto `J2180` Pin 1 (`VBUS`) by default (`VBUSCONT` ON), a standard 5-pin **USB-C-to-Mini-USB** cable plugged into the `ESP32-S3-DevKitC-1` **`USB`** port powers the ESP32-S3 directly from the radio, enumerates, and transmits C4FM Snapshots with zero external power.
+   - Keep the board's **`USB-OTG`** solder jumper **OPEN** so its onboard protection diode feeds 5 V into the 3.3 V LDO without fighting rails.
+2. **Optional 10-Pin/11-Pin `SW9V` Tap (for Pin 9 `MIC/USBPTT` or >500 mA):**
+   - Tap **`J2180` Pin 6 (`SW9V`, ~9 V)** → 9 V → 5 V buck only if exceeding `F2180`'s 500 mA limit or adding Pin 9 analog voice/APRS TX.
 
 ### RF & ESD Protection (50 W VHF/UHF Environment)
 - **ESD/TVS:** Low-capacitance USB ESD array (e.g. `USBLC6-2SC6` or `TPD2E2U06`) directly on `D+`, `D-`, and `VBUS` at the connector.

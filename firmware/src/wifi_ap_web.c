@@ -139,7 +139,7 @@ static esp_err_t handle_tx(httpd_req_t *req) {
 static esp_err_t handle_captive_redirect(httpd_req_t *req, httpd_err_code_t err) {
     (void)err;
     httpd_resp_set_status(req, "302 Found");
-    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+    httpd_resp_set_hdr(req, "Location", "http://fusiongram.internal/");
     return httpd_resp_send(req, "Redirecting to FusionGram...", HTTPD_RESP_USE_STRLEN);
 }
 
