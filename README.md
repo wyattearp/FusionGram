@@ -120,7 +120,8 @@ Derived directly from the unpacked FTM-300D Sub CPU firmware (`FTM-300D_SUB_ver1
 
 Full specifications:
 - [docs/mh85a11u_protocol.md](docs/mh85a11u_protocol.md) - Byte-level USB protocol, descriptors, and firmware call chain
-- [docs/hardware_interface.md](docs/hardware_interface.md) - `J2180` 10-pin Mini-USB pinout, Pi/ESP32-S3 wiring, and future `BTM770P` (CSR8670) / SUB patching research notes
+- [docs/hardware_interface.md](docs/hardware_interface.md) - `J2180` 10-pin Mini-USB pinout, ESP32-S3/Pi wiring, and future `BTM770P` (CSR8670) / SUB patching research notes
+- [docs/custom_pcb_design.md](docs/custom_pcb_design.md) - Cable-less "Side-Flag" ESP32-S3 PCB architecture, power tree, and BOM
 
 ### Key Verified Findings
 - **Native USB, Not UART:** `J2180` (`P1091456`) routes pins 1-5 (`VBUS`, `D-`, `D+`, `NC`, `GND`) directly to RX64M `USB0`.
@@ -155,7 +156,7 @@ FusionGram/
 │   └── test/              # Native Unity tests against mock FTM-300D USB device
 ├── web/                   # ESP Web Tools GitHub Pages flasher (index.html + manifest.json)
 ├── deploy/                # udev rule (99-yaesu.rules) & systemd unit (fusiongram.service)
-├── docs/                  # mh85a11u_protocol.md & hardware_interface.md
+├── docs/                  # mh85a11u_protocol.md, hardware_interface.md & custom_pcb_design.md
 ├── tests/                 # Python unit tests & live USB CLI test script
 └── .github/workflows/     # CI test, ESP32-S3 build + merge_bin, Pages deploy, and Releases
 ```
