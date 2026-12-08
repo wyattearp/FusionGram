@@ -7,6 +7,7 @@ const ctx = canvas.getContext("2d");
 let loadedImg = null;
 let potatoBlob = null;
 let busy = false;
+let radioReady = false;
 let camStream = null;
 
 // Interactive crop/pan/zoom/rotate state
@@ -36,9 +37,9 @@ async function loadConfig() {
 
 function setBusy(state, msg) {
   busy = state;
-  $("btnPrev").disabled = state || !potatoBlob;
-  $("btnAuto").disabled = state || !potatoBlob;
-  $("btnTx").disabled = state;
+  $("btnPrev").disabled = state || !potatoBlob || !radioReady;
+  $("btnAuto").disabled = state || !potatoBlob || !radioReady;
+  $("btnTx").disabled = state || !radioReady;
   if (msg) $("log").textContent = msg;
 }
 
@@ -199,23 +200,28 @@ async function checkStatus() {
     const dumpText = (data.device && data.device.summary) || data.summary || data.error || "Unknown USB device";
 
     if (data.state === "verified" && data.connected) {
+      radioReady = true;
       pill.textContent = `FTM-300D OK • Q${data.quality ?? "?"}`;
       pill.className = "pill ok";
       warnBox.hidden = true;
     } else if (data.state === "unverified") {
+      radioReady = Boolean(data.bypassed);
       pill.textContent = data.bypassed ? `Bypassed • Q${data.quality ?? "?"}` : "Unverified Device";
       pill.className = "pill warn";
       $("warnDump").textContent = dumpText;
       warnBox.hidden = Boolean(data.bypassed);
     } else {
+      radioReady = false;
       pill.textContent = "Radio Disconnected";
       pill.className = "pill err";
       warnBox.hidden = true;
     }
   } catch (err) {
+    radioReady = false;
     pill.textContent = "Server Error";
     pill.className = "pill err";
   }
+  setBusy(busy);
 }
 
 async function sendAction(endpoint) {
