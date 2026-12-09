@@ -4,7 +4,7 @@
 
 One shared mobile Web UI (`ui/`) runs identically on:
 - **ESP32-S3-DevKitC-1-N16R8** *(verified on FTM-300DR - 100% radio-powered via a single standard USB-C-to-Mini-USB cable!)*
-- **Raspberry Pi / Pi Zero W** *(verified on FTM-300DR)*
+- **Raspberry Pi / Pi Zero W** *(Pi verified on FTM-300DR, Zero needs tested with OTG cable)*
 - **Local `--mock` dev server** *(test UI & unverified-device safety gate with zero radio hardware)*
 
 ---
