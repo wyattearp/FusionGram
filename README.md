@@ -20,8 +20,8 @@ One shared mobile Web UI (`ui/`) runs identically on:
 
 ## Option 1: ESP32-S3 Standalone Dongle *(Verified - Single Cable, Radio-Powered)*
 
-Turns a ~\$7 **ESP32-S3-DevKitC-1-N16R8** (16 MB Flash, 8 MB Octal PSRAM, dual USB-C) into a self-contained, **radio-powered** Wi-Fi SoftAP + USB Host dongle with **zero external power**:
-- **Single Cable:** Plug a standard 5-pin **USB-C-to-Mini-USB** data cable from the ESP32-S3's **`USB`** (OTG) port straight into the FTM-300D control-head `J2180` DATA jack (leave the board's `USB-OTG` solder pad **open** - the radio powers the ESP32-S3 via `VBUS` Pin 1).
+Turns a ~\$7 [**ESP32-S3-DevKitC-1-N16R8**](https://link.amazon/B0cJsx5ZY) *(3-pack - might as well build one for you and your friends!)* (16 MB Flash, 8 MB Octal PSRAM, dual USB-C) into a self-contained, **radio-powered** Wi-Fi SoftAP + USB Host dongle with **zero external power**:
+- **Single Cable:** Plug a standard 5-pin [**USB-C-to-Mini-USB** data cable](https://www.amazon.com/dp/B0DPJ2Q4Q9) *(also a 3-pack)* from the ESP32-S3's **`USB`** (OTG) port straight into the FTM-300D control-head `J2180` DATA jack (leave the board's `USB-OTG` solder pad **open** - the radio powers the ESP32-S3 via `VBUS` Pin 1).
 - **Core 1:** ESP-IDF native USB-OTG Host (`GPIO19`/`GPIO20`) speaking `26AA:0000` (`0xD1`-`0xD4`, `EP2 OUT`, `EP1 IN`).
 - **Core 0:** Wi-Fi SoftAP (`SSID: FusionGram-<mac6>`, e.g. `FusionGram-c27bac`, password `fusiongram`) + captive portal (`UDP :53` + HTTP `302` → `http://fusiongram.internal/`) serving the exact same `ui/` web app (auto-bundled at build time via `firmware/scripts/bundle_ui.py`).
 
