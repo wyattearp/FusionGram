@@ -41,5 +41,4 @@ Build a wireless bridge (Raspberry Pi + standalone **ESP32-S3-DevKitC-1-N16R8**)
 - [x] `tests/` & `firmware/test/` - 9/9 Python `unittest` passing + 5/5 native Unity mock-FTM-300D tests passing + live `tests/test_usb_send.py` CLI.
 - [x] `.github/workflows/ci-release.yml` & `web/` - Green CI (tests, ESP32-S3 build + `merge_bin`, GitHub Releases on `v*` tags, live `ESP Web Tools` browser flasher at https://blog.hackerforhire.org/FusionGram/).
 - [x] Verified AITRIP `ESP32-S3-DevKitC-1-N16R8` via Web Flasher (`COM`/`UART` port) and live end-to-end camera capture → JPEG upload → C4FM RF transmit on FTM-300DR off single USB-C-to-Mini-USB cable (`USB` port).
-- [ ] *(Backlog)* Design a slimmer, FusionGram-specific 3D-printed case (e.g., potato motif) to replace the bulky [44-pin DevKitC-1 case](https://www.crealitycloud.com/model-detail/esp32-s3-dev-board-case-44-pins?source=3).
-- [ ] *(Backlog)* Test JPEG polyglot/MPF (320×240 preview + HD trailer past `0xFF 0xD9`) over live C4FM Data FR.
+- [ ] *(Backlog)* See [docs/roadmap.md](docs/roadmap.md) for Mark 1.5 (case, Side-Flag PCB, JPEG polyglot) and Mark 2/3 (`SUB` `0xD5`+, RX64M USB Boot Mode flasher, GM/APRS messaging, 2-way Photo RX, `QSOLOG` on-radio repair, SSTV/KISS).

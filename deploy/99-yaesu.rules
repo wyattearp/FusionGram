@@ -1,2 +1,4 @@
 # Allow non-root access to Yaesu USB camera interfaces (VID=0x26AA, any PID)
 SUBSYSTEM=="usb", ATTR{idVendor}=="26aa", MODE="0666"
+# Allow non-root access to Renesas RX64M USB Boot Mode (FTM-300D SUB firmware update)
+SUBSYSTEM=="usb", ATTR{idVendor}=="045b", ATTR{idProduct}=="0025", MODE="0666"

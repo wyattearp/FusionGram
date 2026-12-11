@@ -38,6 +38,7 @@ The ESP32-S3 has native USB-OTG Host (`GPIO19` = `D-`, `GPIO20` = `D+`, 3.3 V na
 ### Flashing vs. Operation Ports (`ESP32-S3-DevKitC-1`)
 - **`COM` / `UART` port (USB-to-UART bridge, e.g. CH343):** Use for `esptool` / `pio upload` / [Web Flasher](https://blog.hackerforhire.org/FusionGram/) (auto-resets into ROM bootloader).
 - **`USB` port (native ESP32-S3 USB-OTG):** Plug into the FTM-300D `J2180` Mini-USB cable for radio-powered operation. *(Can also flash via `USB` only if you manually hold `BOOT`, tap `RST`, and release `BOOT` to enter ROM bootloader.)*
+- **Observed Power Note (Dev 0):** On our test `ESP32-S3-DevKitC-1` board, power-on only succeeded reliably through the native `USB` (OTG) port; do not rely on simultaneous `COM`/`UART` USB power while connected to the radio's `J2180` `VBUS` without isolating power rails.
 
 ### Enclosure
 - **Temporary off-the-shelf case:** [ESP32-S3 Dev Board Case (44 pins)](https://www.crealitycloud.com/model-detail/esp32-s3-dev-board-case-44-pins?source=3) (verified fit; uses more plastic than necessary - a slimmer FusionGram-specific case is planned).
@@ -70,4 +71,52 @@ Uses only pins 1-5 via a standard off-the-shelf data USB cable:
 - **Potential Zero-Dongle Mod Path (Greenfield):** `BTM770P` (Rayson BTM-770 family) uses a **Qualcomm/CSR8670** dual-mode SoC (Bluetooth 4.0 Classic + BLE) with SPI programming pads exposed on `PANEL-1` (`TP2087-TP2090`). Enabling direct phone-to-radio BLE/SPP image transfer without an external dongle would require:
   1. Reflashing `BTM770P` via CSR SPI using Qualcomm's BlueLab/ADK/PSTOOL to expose a BLE GATT or SPP UART bridge alongside HFP.
   2. Patching `FTM-300D_SUB_ver12.bin` (using free flash + Renesas Flash Programmer) to receive JPEG chunks over `BTTXD`/`BTRXD` into external SRAM `0x070E1000` and invoke `usb_cb_on_d1_start` (`0xFFF1C173`) / `usb_cb_on_d2_done` (`0xFFF1C189`).
+
+---
+
+## 5. Rear Body 10-Pin Mini-DIN `DATA` Jack & Stock PDN Serial Protocol
+
+Trace analysis of `FTM-300D_MAIN_ver14.bin` (Renesas H8SX) revealed that the rear-body **10-pin Mini-DIN `DATA`** connector (separate from the front/body `MIC` jack, so it does **not** replace the microphone) exposes an undocumented **Yaesu PDN (Portable Digital Node) / WIRES-X serial protocol** directly to the `MAIN` CPU alongside analog packet/PTT signals.
+
+### Connector & Off-the-Shelf Cables
+Yaesu uses a **non-standard proprietary 10-pin Mini-DIN** layout (standard off-the-shelf 10-pin Mini-DIN plugs do not fit). Compatible Yaesu cables/adapters:
+- **`CT-167`:** 10-pin Mini-DIN to bare/flying leads (best for custom ESP32-S3 / MCU harnesses; exposes `TXD`/`RXD`/`RTS`/`CTS` + audio/PTT).
+- **`SCU-20` / `SCU-39` / `SCU-58`:** Official Yaesu 10-pin Mini-DIN to USB serial cable (used for PC WIRES-X / PDN).
+- **`CT-163`:** 10-pin Mini-DIN to 6-pin Mini-DIN (TNC) + DB-9 serial (`TXD`/`RXD`).
+- **`CT-164` *(Incomplete for serial)*:** 10-pin Mini-DIN to 6-pin Mini-DIN only - **omits `TXD`/`RXD`/`RTS`/`CTS`**, so it cannot carry PDN serial frames.
+
+| Pin | Signal | Direction / Role |
+|---:|---|---|
+| **1** | `PKD` | Packet / AFSK TX audio in |
+| **2** | `GND` | Signal ground |
+| **3** | `PSK` (`PTT`) | Active-low hardware PTT |
+| **4** | `RX 9600` | Unfiltered discriminator RX audio (9600 bps / C4FM) |
+| **5** | `RX 1200` | De-emphasized RX audio (1200 bps AFSK) |
+| **6** | `PK SQL` | Squelch / busy detect |
+| **7** | `TXD` | `MAIN` UART TX (`Radio -> PC/MCU`) |
+| **8** | `RXD` | `MAIN` UART RX (`PC/MCU -> Radio`) |
+| **9** | `CTS` | UART hardware flow control |
+| **10** | `RTS` | UART hardware flow control |
+
+### Undocumented PDN Serial Wire Protocol (`FTM-300D_MAIN_ver14.bin`)
+Parsed by `FUN_00063a90` and dispatched by `FUN_000640ac` inside `MAIN` firmware:
+
+```text
+0x01  <cmd>  <len4_ascii_hex>  <payload ...>  0x04  <csum2>
+```
+
+Verified `FUN_000640ac` command handlers:
+- **`'D'` (`FUN_000642bc`):** Toggles PC / PDN data mode (`DAT_ffffaea7 |= 1`).
+- **`'F'` (`FUN_000649ce`):** Stages a **60-byte C4FM header + hex payload** into `0x00ff1450` (`DAT_ffffaea7 |= 2`) for direct RF C4FM data/text TX without UI menu/dial simulation.
+- **`'S'` (`FUN_00064bba`):** Keys/unkeys PTT (`DAT_ffffaea0 |= 1`); `FUN_000634ea` copies `0x00ff1450 -> 0x00ff0000` (10/20-byte C4FM superframes) for RF transmission.
+- **`'G'` (`FUN_00065aa4`) & `'R'` (`FUN_00065d22`):** Stream received C4FM headers and data/text packets out to the host.
+- **`'M'` (`FUN_00064fe2`), `'P'` (`FUN_00064c5e`), `'B'`, `'C'`, `'E'`, `'N'`, `'V'`:** Mode/status, unit ID, and auxiliary control/update commands.
+
+### Dual-Cable "Single Dongle" Architecture (Zero Radio Firmware Mods)
+Call-graph verification (`FUN_0002c26c` / `FUN_0002ecbc` -> `FUN_0002baf2()`) confirms **raw JPEG Picture Snap TX (`0xD1` + `0xD2` + `0xD3`) is USB-only (`J2180` -> `SUB`)**, while **direct C4FM text/data TX/RX (`'D'`/`'F'`/`'S'` & `'G'`/`'R'`) lives on the rear 10-pin `DATA` UART (`MAIN`)**.
+
+Combining both ports on one ESP32-S3 (or Pi) dongle gives:
+- **Head-unit `J2180` Mini-USB:** Stock JPEG Picture Snap TX (`0xD1`/`0xD2`/`0xD3`) + optional `SUB` cave extensions (`0xD5`-`0xD9`).
+- **Rear 10-pin `DATA` (`CT-167`):** Stock C4FM text/data TX/RX via PDN serial **without** fragile UI button/dial simulation or patching `MAIN`/`SUB` firmware, plus optional analog audio/PTT for Bluetooth phone audio bridge, SSTV, or 1200 bps AFSK APRS.
+
 
