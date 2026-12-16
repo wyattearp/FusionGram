@@ -177,6 +177,10 @@ static esp_err_t start_softap(void) {
         if (err == ESP_OK) {
             err = esp_wifi_start();
         }
+        if (err == ESP_OK) {
+            /* Units of 0.25 dBm: 40 = 10 dBm (reduces VBUS current spikes near the radio). */
+            esp_wifi_set_max_tx_power(40);
+        }
     }
     return err;
 }
